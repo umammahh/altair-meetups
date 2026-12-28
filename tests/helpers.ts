@@ -102,3 +102,31 @@ export async function cleanUp() {
 export const cancelAs = (name: Name, meetupId: string) =>
   serverAs(name, async (db) =>
     (await db.query(`update public.meetups set status = 'cancelled' where id = $1`, [meetupId])).rowCount);
+
+export const SEEDED = { saturday: id('c3', 1), weeknight: id('c3', 2), riverside: id('c3', 3) };
+
+export const rsvpAs = (name: Name, meetupId: string) =>
+  serverAs(name, async (db) => (await db.query(
+    'insert into public.rsvps (meetup_id) values ($1) on conflict do nothing', [meetupId])).rowCount);
+export const withdrawAs = (name: Name, meetupId: string) =>
+  serverAs(name, async (db) => (await db.query(
+    'delete from public.rsvps where meetup_id = $1 and user_id = $2', [meetupId, USER[name]])).rowCount);
+
+/** The meetup detail exactly as the app asks for it: one request, RLS decides what comes back. */
+export const DETAIL =
+  'id, title, starts_at, status, created_by, ' +
+  'area:meetup_areas(center_lat, center_lng, radius_m), ' +
+  'point:meetup_points(place_name, lat, lng), ' +
+  'rsvps(user:users(id, display_name))';
+export type Detail = {
+  id: string; title: string; status: string;
+  area: { center_lat: number; center_lng: number; radius_m: number } | null;
+  point: { place_name: string; lat: number; lng: number } | null;
+  rsvps: { user: { id: string; display_name: string } }[];
+};
+export async function detailFor(name: Name, meetupId: string): Promise<Detail | null> {
+  const { data, error } = await (await as(name))
+    .from('meetups').select(DETAIL).eq('id', meetupId).maybeSingle();
+  if (error) throw error;
+  return data as unknown as Detail | null;
+}
