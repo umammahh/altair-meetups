@@ -22,7 +22,7 @@ begin
 end
 $$;
 
-grant usage on schema public, auth to meetup_server;
+grant usage on schema public to meetup_server;
 
 -- Helpers for policies. This schema is not exposed through the API.
 create schema app;
