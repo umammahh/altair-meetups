@@ -1,0 +1,8 @@
+{
+  "name": "@altair/tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": { "@supabase/supabase-js": "^2", "pg": "^8" },
+  "devDependencies": { "@types/node": "^22", "@types/pg": "^8", "typescript": "~6.0.3" }
+}
