@@ -1,3 +1,4 @@
+import { MEETUP_DETAIL_SELECT } from '@altair/contract';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { createDb } from '../server/src/db.ts';
@@ -101,12 +102,8 @@ export const withdrawAs = (name: Name, meetupId: string) =>
   serverAs(name, async (db) => (await db.query(
     'delete from public.rsvps where meetup_id = $1 and user_id = $2', [meetupId, USER[name]])).rowCount);
 
-/** The meetup detail exactly as the app asks for it: one request, RLS decides what comes back. */
-export const DETAIL =
-  'id, title, starts_at, status, created_by, ' +
-  'area:meetup_areas(center_lat, center_lng, radius_m), ' +
-  'point:meetup_points(place_name, lat, lng), ' +
-  'rsvps(user:users(id, display_name))';
+/** The app's own query: one request, and RLS decides what comes back. */
+export const DETAIL = MEETUP_DETAIL_SELECT;
 export type Detail = {
   id: string; title: string; status: string;
   area: { center_lat: number; center_lng: number; radius_m: number } | null;
