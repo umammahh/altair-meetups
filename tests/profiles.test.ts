@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import {
   anonymous, as, closePools, DENIED, MAPLE, NAMES, owner, RIVERSIDE, serverAs, USER,
@@ -47,14 +48,25 @@ test('home location: the write server cannot read it either', async () => {
   );
 });
 
-test('home location: only the database owner holds a way to read it', async () => {
+test('home location: of the API and server roles, only service_role can read it', async () => {
   const { rows } = await owner.query(`
-    select r.rolname, a.attname
-    from pg_attribute a cross join pg_roles r
-    where a.attrelid = 'public.users'::regclass and a.attname like 'home_%'
-      and r.rolname in ('anon', 'authenticated', 'meetup_server')
-      and has_column_privilege(r.rolname, a.attrelid, a.attnum, 'select')`);
-  assert.deepEqual(rows, []);
+    select r.rolname
+    from pg_roles r
+    where r.rolname in ('anon', 'authenticated', 'service_role', 'authenticator', 'meetup_server')
+      and (has_column_privilege(r.oid, 'public.users'::regclass, 'home_lat', 'select')
+        or has_column_privilege(r.oid, 'public.users'::regclass, 'home_lng', 'select'))`);
+  assert.deepEqual(rows.map((r) => r.rolname), ['service_role']);
+});
+
+test('service_role is not used: neither the app nor the server is given its key', () => {
+  for (const file of ['.env', 'app/.env']) {
+    const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /sb_secret_/, file);
+    for (const [, payload] of text.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\./g)) {
+      const { role } = JSON.parse(Buffer.from(payload!, 'base64url').toString());
+      assert.notEqual(role, 'service_role', file);
+    }
+  }
 });
 
 test('anonymous requests are refused on every starter table', async () => {

@@ -41,14 +41,18 @@ writeFileSync(
     `SUPABASE_URL=${API_URL}`,
     `SUPABASE_PUBLISHABLE_KEY=${key}`,
     `DATABASE_URL=${serverUrl}`,
-    '# Database owner. Used by the tests to set up data, never by the server.',
-    `OWNER_DATABASE_URL=${DB_URL}`,
     '',
   ].join('\n'),
+  { mode: 0o600 },
+);
+// Kept apart so the server process is never given the owner's login.
+writeFileSync(
+  `${root}.env.test`,
+  `# Database owner. Only the tests use it, to set up data.\nOWNER_DATABASE_URL=${DB_URL}\n`,
   { mode: 0o600 },
 );
 writeFileSync(
   `${root}app/.env`,
   `# Written by scripts/setup-env.mjs. The publishable key is safe in the app.\nEXPO_PUBLIC_SUPABASE_KEY=${key}\n`,
 );
-console.log('Wrote .env and app/.env');
+console.log('Wrote .env, .env.test and app/.env');
