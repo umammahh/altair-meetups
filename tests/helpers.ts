@@ -73,3 +73,32 @@ export async function serverAs<T>(name: Name, work: (db: pg.PoolClient) => Promi
 
 export const closePools = () => Promise.all([owner.end(), server.end()]);
 export const DENIED = '42501';
+
+export const POINT = { place: 'Fountain plaza, Town Green', lat: 39.999134, lng: -99.999461 };
+
+/** Create a meetup as the database owner, so tests can also make started ones. */
+export async function givenMeetup(
+  creator: Name, group: string, startsIn = '2 days', point = POINT,
+): Promise<string> {
+  const { rows } = await owner.query(
+    `insert into public.meetups (group_id, created_by, title, starts_at)
+     values ($1, $2, 'Test walk', now() + $3::interval) returning id`,
+    [group, USER[creator], startsIn],
+  );
+  await owner.query('insert into public.meetup_points values ($1, $2, $3, $4)', [
+    rows[0].id, point.place, point.lat, point.lng,
+  ]);
+  made.push(rows[0].id);
+  return rows[0].id;
+}
+const made: string[] = [];
+export const track = (meetupId: string) => (made.push(meetupId), meetupId);
+/** Remove only what this test file created, then disconnect. */
+export async function cleanUp() {
+  await owner.query('delete from public.meetups where id = any($1)', [made]);
+  await closePools();
+}
+
+export const cancelAs = (name: Name, meetupId: string) =>
+  serverAs(name, async (db) =>
+    (await db.query(`update public.meetups set status = 'cancelled' where id = $1`, [meetupId])).rowCount);
