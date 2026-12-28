@@ -15,7 +15,8 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset && npm run setup",
     "setup": "node scripts/setup-env.mjs",
-    "test": "node --env-file=.env --test --test-concurrency=1 --test-reporter=spec 'tests/*.test.ts'",
+    "test": "node --env-file=.env --env-file=.env.test --test --test-concurrency=1 --test-reporter=spec 'tests/*.test.ts'",
+    "server": "npm start -w server",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
+import { createDb } from '../server/src/db.ts';
 
 const env = (name: string) => {
   const value = process.env[name];
@@ -48,28 +49,16 @@ export const owner = new pg.Pool({ connectionString: env('OWNER_DATABASE_URL'), 
 /** The write server's own limited role. */
 export const server = new pg.Pool({ connectionString: env('DATABASE_URL'), max: 4 });
 
-/** Tell the database which verified user this transaction acts for. */
+/** For tests that must hold a transaction open: tell the database which verified user this transaction acts for. */
 export const actAs = (db: pg.PoolClient, name: Name) =>
   db.query(`select set_config('request.jwt.claims', $1, true)`, [
     JSON.stringify({ sub: USER[name], role: 'authenticated' }),
   ]);
 
-/** Run one transaction the way the write server does. */
-export async function serverAs<T>(name: Name, work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
-  const db = await server.connect();
-  try {
-    await db.query('begin');
-    await actAs(db, name);
-    const result = await work(db);
-    await db.query('commit');
-    return result;
-  } catch (error) {
-    await db.query('rollback');
-    throw error;
-  } finally {
-    db.release();
-  }
-}
+/** Run one transaction through the write server's own database code. */
+const db = createDb(server);
+export const serverAs = <T>(name: Name, work: (tx: pg.PoolClient) => Promise<T>): Promise<T> =>
+  db.withUser(USER[name], work);
 
 export const closePools = () => Promise.all([owner.end(), server.end()]);
 export const DENIED = '42501';

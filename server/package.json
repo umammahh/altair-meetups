@@ -1,0 +1,14 @@
+{
+  "name": "@altair/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=../.env src/index.ts",
+    "dev": "node --watch --env-file=../.env src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@altair/contract": "*", "@hono/node-server": "^2.2.0", "@supabase/supabase-js": "^2", "hono": "^5.0.6", "pg": "^8"
+  },
+  "devDependencies": { "@types/node": "^22", "@types/pg": "^8", "typescript": "~6.0.3" }
+}
