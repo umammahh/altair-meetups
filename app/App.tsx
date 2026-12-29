@@ -1,55 +1,69 @@
-// Part 0 connection check. Replaced by the real screens in Part 2.
+// Part 2 check: does the shared contract load and behave on the phone?
+// Replaced by the real screens once this passes.
+import {
+  createMeetupRequest, endpoints, errorResponse, MEETUP_DETAIL_SELECT, meetupDetail, parseMeetupDetail,
+} from '@altair/contract';
 import { createClient } from '@supabase/supabase-js';
-import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Circle, Marker } from 'react-native-maps';
+import { ScrollView, Text } from 'react-native';
+import { config } from './src/config.ts';
 
-// Expo Go already knows the laptop's address: it loaded this bundle from it.
-const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? '127.0.0.1';
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL || `http://${host}:54321`;
-const key = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '';
+const good = () => ({
+  groupId: 'b2000000-0000-4000-8000-000000000001',
+  title: '🐕'.repeat(80),
+  startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+  meetingPoint: { placeName: 'Town Green', lat: 40, lng: -100 },
+});
+const refuses = (body: unknown, path: string) => {
+  const result = createMeetupRequest.safeParse(body);
+  if (result.success) throw new Error('accepted');
+  if (!result.error.issues.some((i) => i.path.join('.') === path)) throw new Error(result.error.message);
+};
 
-// Seed file's spare public place, not a hidden meeting point.
-const TOWN_GREEN = { latitude: 39.999134, longitude: -99.999461 };
+const checks: [string, () => unknown][] = [
+  ['accepts a valid meetup, emoji title', () => createMeetupRequest.parse(good())],
+  ['refuses a past start', () => refuses({ ...good(), startsAt: '2020-01-01T00:00:00Z' }, 'startsAt')],
+  ['refuses a control character', () => refuses({ ...good(), title: 'a\u0000b' }, 'title')],
+  ['refuses a forged creator', () => refuses({ ...good(), createdBy: 'x' }, '')],
+  ['reads real meetups through the contract', async () => {
+    const supabase = createClient(config.supabaseUrl, config.publishableKey, { auth: { persistSession: false } });
+    const signedIn = await supabase.auth.signInWithPassword({ email: 'riley@example.test', password: 'altair-fixture-pass' });
+    if (signedIn.error) throw signedIn.error;
+    const { data, error } = await supabase.from('meetups').select(MEETUP_DETAIL_SELECT);
+    if (error) throw error;
+    const kinds = (data as unknown[]).map((row) => meetupDetail.parse(parseMeetupDetail(row)).location.kind);
+    if (!kinds.includes('exact') || !kinds.includes('approximate')) throw new Error(kinds.join());
+
+    const { method, path } = endpoints.rsvp;
+    const response = await fetch(config.apiUrl + path('00000000-0000-4000-8000-000000000000'), {
+      method, headers: { Authorization: `Bearer ${signedIn.data.session.access_token}` },
+    });
+    const { code } = errorResponse.parse(await response.json()).error;
+    if (code !== 'not_found') throw new Error(code);
+  }],
+];
 
 export default function App() {
-  const [status, setStatus] = useState('Signing in as Sam...');
-
+  const [lines, setLines] = useState<string[]>([]);
   useEffect(() => {
     (async () => {
-      try {
-        const supabase = createClient(url, key, { auth: { persistSession: false } });
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: 'sam@example.test',
-          password: 'altair-fixture-pass',
-        });
-        setStatus(error ? `FAILED: ${error.message}` : `OK: signed in as ${data.user.email}`);
-      } catch (e) {
-        setStatus(`FAILED: ${String(e)}`);
+      const results: string[] = [`JavaScript engine: ${'HermesInternal' in globalThis ? 'Hermes' : 'other'}`];
+      for (const [name, check] of checks) {
+        try {
+          await check();
+          results.push(`OK  ${name}`);
+        } catch (e) {
+          results.push(`FAILED  ${name}: ${String(e)}`);
+        }
       }
+      setLines(results);
+      console.log(`CONTRACT CHECK\n${results.join('\n')}`); // also shows in the Expo terminal
     })();
   }, []);
-
   return (
-    <View style={styles.fill}>
-      <View style={styles.header}>
-        <Text style={styles.status}>{status}</Text>
-        <Text>{url}</Text>
-      </View>
-      <MapView
-        style={styles.fill}
-        initialRegion={{ ...TOWN_GREEN, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
-      >
-        <Marker coordinate={TOWN_GREEN} title="Fountain plaza, Town Green" />
-        <Circle center={TOWN_GREEN} radius={750} fillColor="rgba(0,100,255,0.15)" />
-      </MapView>
-    </View>
+    <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 80, gap: 12 }}>
+      <Text style={{ fontSize: 20, fontWeight: '600' }}>Shared contract check</Text>
+      {lines.length === 0 ? <Text>Running...</Text> : lines.map((l) => <Text key={l}>{l}</Text>)}
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  header: { paddingTop: 70, padding: 16 },
-  status: { fontSize: 18, fontWeight: '600' },
-});
