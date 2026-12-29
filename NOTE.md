@@ -5,6 +5,7 @@ Draft. Filled in as the build goes; finished in Part 3.
 ## Assumptions where the spec is silent
 
 - A creator can still cancel a meetup after it has started.
+- A meetup can't be edited once it has started, even to correct the title. The creator can still cancel it.
 - Someone who leaves a group loses access to its meetups and disappears from their attendee lists. If they rejoin, their old RSVP counts again.
 - The same applies to a creator who leaves: they can't see or cancel the meetup, and nobody else can cancel it in the app. Only the database owner could. A real product would need a group admin or a handover.
 - Withdrawing is allowed after the start as well as after a cancel. Withdrawing returns a member to the approximate area.
@@ -24,6 +25,7 @@ Draft. Filled in as the build goes; finished in Part 3.
 - The write server has no rate limiting, so a member could create meetups or RSVP and withdraw as fast as they like. Supabase limits sign-in attempts, but only per network address.
 - Supabase returns at most 1000 rows per request and there is no paging. In a group with more meetups than that, the list would show the oldest 1000 and silently leave out the newest.
 - Screens don't update live. Someone else's RSVP, or a cancelled meetup, shows only after reopening the screen or pulling to refresh.
+- People who RSVP'd aren't notified when a meetup's title, time or meeting point changes. They see it the next time they open the meetup, so someone could go to the old place or at the old time.
 - If the connection drops after the server has created a meetup but before the reply arrives, trying again creates a second one. The app warns about this, but the server doesn't detect duplicates.
 - Deleting a user's account deletes every meetup they created, with its RSVPs, for the whole group.
 - This setup is for local use: default Supabase passwords and plain HTTP on the local network. Production would use hosted Supabase with a strong database password, and HTTPS for both Supabase and the write server.
