@@ -1,69 +1,75 @@
-// Part 2 check: does the shared contract load and behave on the phone?
-// Replaced by the real screens once this passes.
-import {
-  createMeetupRequest, endpoints, errorResponse, MEETUP_DETAIL_SELECT, meetupDetail, parseMeetupDetail,
-} from '@altair/contract';
-import { createClient } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import type { Group } from '@altair/contract';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { AppState, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { createApi } from './src/api.ts';
 import { config } from './src/config.ts';
+import { CreateMeetup } from './src/screens/create-meetup.tsx';
+import { GroupMeetups } from './src/screens/group-meetups.tsx';
+import { MeetupDetail } from './src/screens/meetup-detail.tsx';
+import { SignIn } from './src/screens/sign-in.tsx';
+import { secureTokens } from './src/secure-tokens.ts';
+import { type Session, SessionManager } from './src/session.ts';
+import { Button, Loading, styles } from './src/ui.tsx';
 
-const good = () => ({
-  groupId: 'b2000000-0000-4000-8000-000000000001',
-  title: '🐕'.repeat(80),
-  startsAt: new Date(Date.now() + 3_600_000).toISOString(),
-  meetingPoint: { placeName: 'Town Green', lat: 40, lng: -100 },
-});
-const refuses = (body: unknown, path: string) => {
-  const result = createMeetupRequest.safeParse(body);
-  if (result.success) throw new Error('accepted');
-  if (!result.error.issues.some((i) => i.path.join('.') === path)) throw new Error(result.error.message);
-};
-
-const checks: [string, () => unknown][] = [
-  ['accepts a valid meetup, emoji title', () => createMeetupRequest.parse(good())],
-  ['refuses a past start', () => refuses({ ...good(), startsAt: '2020-01-01T00:00:00Z' }, 'startsAt')],
-  ['refuses a control character', () => refuses({ ...good(), title: 'a\u0000b' }, 'title')],
-  ['refuses a forged creator', () => refuses({ ...good(), createdBy: 'x' }, '')],
-  ['reads real meetups through the contract', async () => {
-    const supabase = createClient(config.supabaseUrl, config.publishableKey, { auth: { persistSession: false } });
-    const signedIn = await supabase.auth.signInWithPassword({ email: 'riley@example.test', password: 'altair-fixture-pass' });
-    if (signedIn.error) throw signedIn.error;
-    const { data, error } = await supabase.from('meetups').select(MEETUP_DETAIL_SELECT);
-    if (error) throw error;
-    const kinds = (data as unknown[]).map((row) => meetupDetail.parse(parseMeetupDetail(row)).location.kind);
-    if (!kinds.includes('exact') || !kinds.includes('approximate')) throw new Error(kinds.join());
-
-    const { method, path } = endpoints.rsvp;
-    const response = await fetch(config.apiUrl + path('00000000-0000-4000-8000-000000000000'), {
-      method, headers: { Authorization: `Bearer ${signedIn.data.session.access_token}` },
-    });
-    const { code } = errorResponse.parse(await response.json()).error;
-    if (code !== 'not_found') throw new Error(code);
-  }],
-];
+const manager = new SessionManager(
+  { ...config, fetch: (input, init) => fetch(input, init) },
+  secureTokens,
+);
 
 export default function App() {
-  const [lines, setLines] = useState<string[]>([]);
+  const state = useSyncExternalStore(manager.subscribe, manager.state);
+
   useEffect(() => {
-    (async () => {
-      const results: string[] = [`JavaScript engine: ${'HermesInternal' in globalThis ? 'Hermes' : 'other'}`];
-      for (const [name, check] of checks) {
-        try {
-          await check();
-          results.push(`OK  ${name}`);
-        } catch (e) {
-          results.push(`FAILED  ${name}: ${String(e)}`);
-        }
-      }
-      setLines(results);
-      console.log(`CONTRACT CHECK\n${results.join('\n')}`); // also shows in the Expo terminal
-    })();
+    void manager.restore();
+    const listener = AppState.addEventListener('change', (s) => manager.setActive(s === 'active'));
+    return () => listener.remove();
   }, []);
+
   return (
-    <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 80, gap: 12 }}>
-      <Text style={{ fontSize: 20, fontWeight: '600' }}>Shared contract check</Text>
-      {lines.length === 0 ? <Text>Running...</Text> : lines.map((l) => <Text key={l}>{l}</Text>)}
-    </ScrollView>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.screen}>
+        <StatusBar style="dark" />
+        {state.status === 'restoring' && <Loading label="Connecting..." />}
+        {state.status === 'offline' && (
+          <View style={styles.center}>
+            <Text>Can't reach the server. You're still signed in.</Text>
+            <Button title="Try again" onPress={manager.restore} />
+            <Button kind="plain" title="Sign out" onPress={manager.signOut} />
+          </View>
+        )}
+        {state.status === 'signedOut' && <SignIn manager={manager} message={state.message} />}
+        {state.status === 'signedIn' && <SignedIn key={state.session.key} session={state.session} />}
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
+}
+
+type Screen = { name: 'list' } | { name: 'create'; group: Group } | { name: 'detail'; id: string };
+
+/** Keyed by session, so signing in as someone else starts from nothing. */
+function SignedIn({ session }: { session: Session }) {
+  const api = useMemo(() => createApi(session), [session]);
+  const [view, setView] = useState<Screen>({ name: 'list' });
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const toList = () => setView({ name: 'list' });
+
+  // One screen at a time: a screen that isn't showing holds no data.
+  switch (view.name) {
+    case 'list':
+      return (
+        <GroupMeetups api={api} groupId={groupId} onGroup={setGroupId}
+          onOpen={(id) => setView({ name: 'detail', id })}
+          onCreate={(group) => setView({ name: 'create', group })}
+          onSignOut={manager.signOut} />
+      );
+    case 'create':
+      return (
+        <CreateMeetup api={api} group={view.group} onCancel={toList}
+          onDone={(id) => setView({ name: 'detail', id })} />
+      );
+    case 'detail':
+      return <MeetupDetail session={session} api={api} id={view.id} onBack={toList} />;
+  }
 }
