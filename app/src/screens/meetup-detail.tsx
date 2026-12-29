@@ -1,10 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import type { Api } from '../api.ts';
-import { MeetupMap } from '../meetup-map.tsx';
+import { formatStart } from '../format.ts';
+import { FullScreenMap, LocationText, MapPreview } from '../meetup-map.tsx';
 import { MeetupStore } from '../meetup-store.ts';
 import type { Session } from '../session.ts';
-import { Button, formatStart, Header, Loading, Problem, styles } from '../ui.tsx';
+import { color, font, space } from '../theme.ts';
+import {
+  Avatar, Button, Card, EmptyState, IconButton, Loading, Notice, Pill, Problem, Row, styles,
+} from '../ui.tsx';
 
 export function MeetupDetail({ session, api, id, onBack }: {
   session: Session; api: Api; id: string; onBack: () => void;
@@ -26,12 +30,15 @@ export function MeetupDetail({ session, api, id, onBack }: {
 
 function Content({ store, userId, onBack }: { store: MeetupStore; userId: string; onBack: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.state);
-  const back = <Button kind="plain" title="Back" onPress={onBack} />;
+  const [mapOpen, setMapOpen] = useState(false);
+  const header = (
+    <View style={styles.header}><IconButton icon="chevron-back" label="Back" onPress={onBack} /></View>
+  );
 
   if (state.status !== 'ready') {
     return (
       <>
-        <Header title="Meetup" left={back} />
+        {header}
         {state.status === 'loading'
           ? <Loading label="Loading meetup..." />
           : <Problem message={state.message} retry={store.load} />}
@@ -43,6 +50,7 @@ function Content({ store, userId, onBack }: { store: MeetupStore; userId: string
   const { location, attendees } = meetup;
   const cancelled = meetup.status === 'cancelled';
   const started = Date.parse(meetup.startsAt) <= Date.now();
+  const closed = cancelled || started;
   const going = attendees.some((a) => a.id === userId);
   // Only decides which buttons to show; the server decides who may do what.
   const isCreator = meetup.createdBy === userId;
@@ -54,39 +62,59 @@ function Content({ store, userId, onBack }: { store: MeetupStore; userId: string
     ]);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={store.load} />}>
-      <Header title={meetup.title} left={back} />
-      <Text>{formatStart(meetup.startsAt)}</Text>
-      {cancelled && <Text style={styles.cancelled}>This meetup has been cancelled</Text>}
-      {!cancelled && started && <Text style={styles.muted}>This meetup has started</Text>}
-      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
+    <>
+      {header}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: space.s }]}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={store.load} tintColor={color.accent} />}>
+        <View style={{ gap: space.s }}>
+          {cancelled ? <Pill tone="danger" icon="close-circle" label="Cancelled" />
+            : started ? <Pill tone="neutral" icon="time" label="Started" />
+            : <Pill icon="paw" label="Upcoming" />}
+          <Text accessibilityRole="header" style={font.title}>{meetup.title}</Text>
+        </View>
+        {!!notice && <Notice message={notice} />}
 
-      <MeetupMap location={location} />
-      <Text style={location.kind === 'exact' ? styles.label : styles.muted}>
-        {location.kind === 'exact'
-          ? location.placeName
-          : 'Approximate area. ' + (cancelled || started
-            ? 'The exact spot is only shown to people who RSVP\'d.'
-            : 'RSVP to see the exact spot.')}
-      </Text>
+        <Card>
+          <Row icon="calendar-outline"><Text style={font.strong}>{formatStart(meetup.startsAt)}</Text></Row>
+          <LocationText location={location} closed={closed} />
+          <MapPreview location={location} onExpand={() => setMapOpen(true)} />
+        </Card>
 
-      {!going && !cancelled && !started && (
-        <Button title={busy ? 'Please wait...' : 'RSVP'} onPress={store.rsvp} disabled={busy} />
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text accessibilityRole="header" style={font.heading}>Going</Text>
+            {attendees.length > 0 && (
+              <View accessible accessibilityLabel={`${attendees.length} going`}>
+                <Pill icon="people" label={String(attendees.length)} />
+              </View>
+            )}
+          </View>
+          {attendees.length === 0 ? (
+            <EmptyState icon="paw-outline" title="Nobody yet"
+              text={closed ? 'Nobody RSVP\'d to this walk.' : 'Be the first to join this walk.'} />
+          ) : attendees.map((a) => (
+            <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+              <Avatar name={a.displayName} />
+              <Text style={[font.body, { flex: 1 }]} numberOfLines={1}>{a.displayName}</Text>
+              {a.id === userId && <Pill tone="neutral" label="You" />}
+            </View>
+          ))}
+        </Card>
+
+        {isCreator && !cancelled && (
+          <Button kind="danger" icon="close-circle-outline" title="Cancel meetup" onPress={confirmCancel} disabled={busy} />
+        )}
+      </ScrollView>
+
+      {(going || !closed) && (
+        <View style={{ padding: space.l, paddingBottom: space.s, borderTopWidth: 1, borderColor: color.border }}>
+          {going
+            ? <Button kind="secondary" title="Withdraw my RSVP" onPress={store.withdraw} busy={busy} />
+            : <Button icon="paw" title="RSVP" onPress={store.rsvp} busy={busy} />}
+        </View>
       )}
-      {going && (
-        <Button kind="plain" title={busy ? 'Please wait...' : 'Withdraw my RSVP'} onPress={store.withdraw} disabled={busy} />
-      )}
 
-      <View style={{ gap: 4 }}>
-        <Text style={styles.label}>Going ({attendees.length})</Text>
-        {attendees.length === 0 && <Text style={styles.muted}>Nobody yet.</Text>}
-        {attendees.map((a) => <Text key={a.id}>{a.displayName}{a.id === userId ? ' (you)' : ''}</Text>)}
-      </View>
-
-      {isCreator && !cancelled && (
-        <Button kind="danger" title="Cancel meetup" onPress={confirmCancel} disabled={busy} />
-      )}
-    </ScrollView>
+      {mapOpen && <FullScreenMap location={location} closed={closed} onClose={() => setMapOpen(false)} />}
+    </>
   );
 }
