@@ -43,7 +43,7 @@ export type MeetupLocation = z.infer<typeof meetupLocation>;
 
 export const attendee = z.strictObject({ id: z.uuid(), displayName: z.string() });
 
-/** Returned by the detail read and by all four writes. */
+/** Returned by the detail read and by all five writes. */
 export const meetupDetail = meetupSummary.extend({
   attendees: z.array(attendee),
   location: meetupLocation,

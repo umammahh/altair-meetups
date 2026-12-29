@@ -1,5 +1,5 @@
 import {
-  createMeetupRequest, type ErrorCode, type ErrorResponse, errorResponse, meetupAction, meetupDetail,
+  createMeetupRequest, editMeetupRequest, type ErrorCode, type ErrorResponse, errorResponse, meetupAction, meetupDetail,
 } from '@altair/contract';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -58,13 +58,20 @@ export function createApp({ db, verifyToken }: { db: Db; verifyToken: VerifyToke
     return parsed.data.meetupId;
   };
 
+  const jsonFrom = (request: { json(): Promise<unknown> }) => request.json().catch(() => {
+    throw new Refused('invalid_input', 'The request is not valid JSON');
+  });
+
   app.post('/meetups', async (c) => {
-    const body = await c.req.json().catch(() => {
-      throw new Refused('invalid_input', 'The request is not valid JSON');
-    });
-    const parsed = createMeetupRequest.safeParse(body);
+    const parsed = createMeetupRequest.safeParse(await jsonFrom(c.req));
     if (!parsed.success) throw new Invalid(parsed.error);
     return reply(await meetups.create(c.get('userId'), parsed.data), 201);
+  });
+  app.patch('/meetups/:id', async (c) => {
+    const id = idFrom(c.req.param('id'));
+    const parsed = editMeetupRequest.safeParse(await jsonFrom(c.req));
+    if (!parsed.success) throw new Invalid(parsed.error);
+    return reply(await meetups.edit(c.get('userId'), id, parsed.data));
   });
   app.post('/meetups/:id/cancel', async (c) =>
     reply(await meetups.cancel(c.get('userId'), idFrom(c.req.param('id')))));

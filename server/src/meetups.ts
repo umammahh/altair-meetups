@@ -1,5 +1,5 @@
 import {
-  type CreateMeetupRequest, type ErrorCode, type MeetupDetail, parseMeetupDetail,
+  type CreateMeetupRequest, type EditMeetupRequest, type ErrorCode, type MeetupDetail, parseMeetupDetail,
 } from '@altair/contract';
 import type pg from 'pg';
 import type { Db } from './db.ts';
@@ -17,6 +17,18 @@ export class Refused extends Error {
 
 // The same reply whether a meetup is hidden from this user or doesn't exist.
 const notFound = () => new Refused('not_found', 'Meetup not found');
+
+const pastStart = () => new Refused('invalid_input', 'Start time must be in the future', 'startsAt');
+
+/** The database's own refusals, in words. Anything else is a fault and passes through. */
+function refusalFor(error: unknown) {
+  switch ((error as { code?: string }).code) {
+    case 'MT001': return new Refused('meetup_cancelled', 'This meetup has been cancelled');
+    case 'MT002': return new Refused('meetup_started', 'This meetup has already started');
+    case 'MT003': return pastStart();
+    default: return error;
+  }
+}
 
 // Row-level security decides what this returns, exactly as for the app's reads.
 async function readDetail(tx: pg.PoolClient, id: string): Promise<MeetupDetail> {
@@ -49,9 +61,7 @@ export function createMeetups(db: Db) {
         );
         if (!check.member) throw new Refused('not_found', 'Group not found');
         // Zod checked this too, but the database's clock is the one that counts.
-        if (!check.future) {
-          throw new Refused('invalid_input', 'Start time must be in the future', 'startsAt');
-        }
+        if (!check.future) throw pastStart();
         const { rows: [meetup] } = await tx.query(
           'insert into public.meetups (group_id, title, starts_at) values ($1, $2, $3) returning id',
           [input.groupId, input.title, input.startsAt],
@@ -62,6 +72,35 @@ export function createMeetups(db: Db) {
           [meetup.id, placeName, lat, lng],
         );
         return readDetail(tx, meetup.id);
+      }),
+
+    // can_edit locks the meetup first, so a cancel at the same moment waits.
+    edit: (userId: string, id: string, input: EditMeetupRequest) =>
+      db.withUser(userId, async (tx) => {
+        try {
+          const { rows: [check] } = await tx.query('select app.can_edit($1) as allowed', [id]);
+          if (!check.allowed) {
+            await readDetail(tx, id); // not found, if this user can't see it
+            throw new Refused('not_creator', 'Only the person who created this meetup can edit it');
+          }
+          if (input.title !== undefined || input.startsAt !== undefined) {
+            await tx.query(
+              `update public.meetups
+               set title = coalesce($2, title), starts_at = coalesce($3, starts_at) where id = $1`,
+              [id, input.title ?? null, input.startsAt ?? null],
+            );
+          }
+          if (input.meetingPoint) {
+            const { placeName, lat, lng } = input.meetingPoint;
+            await tx.query(
+              'update public.meetup_points set place_name = $2, lat = $3, lng = $4 where meetup_id = $1',
+              [id, placeName, lat, lng],
+            );
+          }
+        } catch (error) {
+          throw refusalFor(error);
+        }
+        return readDetail(tx, id);
       }),
 
     // Cancelling twice is not an error; the meetup is simply cancelled.
@@ -88,10 +127,7 @@ export function createMeetups(db: Db) {
             [id, userId],
           );
         } catch (error) {
-          const code = (error as { code?: string }).code;
-          if (code === 'MT001') throw new Refused('meetup_cancelled', 'This meetup has been cancelled');
-          if (code === 'MT002') throw new Refused('meetup_started', 'This meetup has already started');
-          throw error;
+          throw refusalFor(error);
         }
         return readDetail(tx, id);
       }),

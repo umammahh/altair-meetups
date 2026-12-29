@@ -38,23 +38,36 @@ export function latestStart(now = new Date()) {
 }
 export const START_TOO_FAR = 'Start time can\'t be more than a year ahead';
 
+const title = text('Title', 80);
+const startsAt = z.iso
+  .datetime({ offset: true, error: 'Start time must be a date and time with a time zone' })
+  .refine((s) => Date.parse(s) > Date.now(), 'Start time must be in the future')
+  .refine((s) => Date.parse(s) <= latestStart().getTime(), START_TOO_FAR);
+
 // Strict: an unknown field, such as a creator, is an error rather than ignored.
 export const createMeetupRequest = z.strictObject({
   groupId: z.uuid('Choose a group'),
-  title: text('Title', 80),
-  startsAt: z.iso
-    .datetime({ offset: true, error: 'Start time must be a date and time with a time zone' })
-    .refine((s) => Date.parse(s) > Date.now(), 'Start time must be in the future')
-    .refine((s) => Date.parse(s) <= latestStart().getTime(), START_TOO_FAR),
+  title,
+  startsAt,
   meetingPoint,
 });
 export type CreateMeetupRequest = z.infer<typeof createMeetupRequest>;
+
+// Only what changed is sent, so a new title is never refused because of the
+// time. The group and creator aren't listed, so sending them is an error.
+export const editMeetupRequest = z.strictObject({
+  title: title.optional(),
+  startsAt: startsAt.optional(),
+  meetingPoint: meetingPoint.optional(),
+}).refine((edit) => Object.values(edit).some((v) => v !== undefined), 'Nothing to change');
+export type EditMeetupRequest = z.infer<typeof editMeetupRequest>;
 
 // Cancel, RSVP and withdraw carry everything in the URL and the session.
 export const meetupAction = z.strictObject({ meetupId });
 
 export const endpoints = {
   createMeetup: { method: 'POST', path: () => '/meetups' },
+  editMeetup: { method: 'PATCH', path: (id: string) => `/meetups/${id}` },
   cancelMeetup: { method: 'POST', path: (id: string) => `/meetups/${id}/cancel` },
   rsvp: { method: 'PUT', path: (id: string) => `/meetups/${id}/rsvp` },
   withdraw: { method: 'DELETE', path: (id: string) => `/meetups/${id}/rsvp` },
