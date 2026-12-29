@@ -5,11 +5,12 @@ import type { Api } from '../api.ts';
 import { MeetupCard } from '../meetup-card.tsx';
 import { groupLists } from '../meetup-lists.ts';
 import { color, font, space } from '../theme.ts';
-import { Button, Card, EmptyState, Header, Icon, Loading, Problem, Row, styles } from '../ui.tsx';
+import { Card, EmptyState, Header, Icon, IconButton, Loading, Problem, Row, styles } from '../ui.tsx';
 import { useLoad } from '../use-load.ts';
 
-export function GroupMeetups({ api, groupId, onGroup, onOpen, onCreate }: {
+export function GroupMeetups({ api, userId, groupId, onGroup, onOpen, onCreate }: {
   api: Api;
+  userId: string;
   groupId: string | null;
   onGroup: (id: string) => void;
   onOpen: (meetupId: string) => void;
@@ -22,7 +23,7 @@ export function GroupMeetups({ api, groupId, onGroup, onOpen, onCreate }: {
   return (
     <View style={styles.screen}>
       <Header title="Meetups"
-        right={group && <Button small icon="add" title="Create" onPress={() => onCreate(group)} />} />
+        right={group && <IconButton primary icon="add" label="Create a meetup" onPress={() => onCreate(group)} />} />
       {state.status === 'loading' && <Loading label="Loading your groups..." />}
       {state.status === 'error' && <Problem message={state.message} retry={reload} />}
       {state.status === 'ready' && !group && (
@@ -37,7 +38,7 @@ export function GroupMeetups({ api, groupId, onGroup, onOpen, onCreate }: {
             <GroupSwitcher groups={groups} group={group} onGroup={onGroup} />
           </View>
           {/* A new key per group, so one group's list never shows under another. */}
-          <MeetupList key={group.id} api={api} groupId={group.id} onOpen={onOpen} />
+          <MeetupList key={group.id} api={api} userId={userId} groupId={group.id} onOpen={onOpen} />
         </>
       )}
     </View>
@@ -85,7 +86,9 @@ function GroupSwitcher({ groups, group, onGroup }: {
   );
 }
 
-function MeetupList({ api, groupId, onOpen }: { api: Api; groupId: string; onOpen: (id: string) => void }) {
+function MeetupList({ api, userId, groupId, onOpen }: {
+  api: Api; userId: string; groupId: string; onOpen: (id: string) => void;
+}) {
   const { state, reload } = useLoad(() => api.groupMeetups(groupId), [api, groupId]);
   if (state.status === 'loading') return <Loading label="Loading meetups..." />;
   if (state.status === 'error') return <Problem message={state.message} retry={reload} />;
@@ -103,13 +106,13 @@ function MeetupList({ api, groupId, onOpen }: { api: Api; groupId: string; onOpe
       refreshControl={<RefreshControl refreshing={state.refreshing} onRefresh={reload} tintColor={color.accent} />}
       ListEmptyComponent={
         <View style={styles.center}>
-          <EmptyState icon="paw-outline" title="No meetups yet" text="Tap Create to plan this group's first walk." />
+          <EmptyState icon="paw-outline" title="No meetups yet" text="Tap + to plan this group's first walk." />
         </View>
       }
       renderSectionHeader={({ section }) => (
         <Text accessibilityRole="header" style={font.heading}>{section.title}</Text>
       )}
-      renderItem={({ item }) => <MeetupCard meetup={item} onOpen={onOpen} />}
+      renderItem={({ item }) => <MeetupCard meetup={item} userId={userId} onOpen={onOpen} />}
     />
   );
 }

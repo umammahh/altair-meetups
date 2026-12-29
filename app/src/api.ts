@@ -1,8 +1,7 @@
 import {
   type CreateMeetupRequest, createMeetupRequest, endpoints, type ErrorResponse, errorResponse,
   GROUP_MEETUPS_SELECT, ME_SELECT, MEETUP_DETAIL_SELECT, type MeetupDetail, meetupDetail, MY_GROUPS_SELECT,
-  parseGroupMeetups, parseMe, parseMeetupDetail, parseMyGroups, parseUpcomingMeetups,
-  UPCOMING_MEETUPS_SELECT,
+  parseGroupMeetups, parseMe, parseMeetupDetail, parseMyGroups,
 } from '@altair/contract';
 import type { Session } from './session.ts';
 
@@ -82,14 +81,10 @@ export function createApi(session: Session) {
       ]);
       return { name: person.displayName, email: auth.data.session?.user.email ?? '' };
     },
-    /** Everything still to come, in every group the person belongs to. */
-    upcoming: () =>
-      read(client.from('meetups').select(UPCOMING_MEETUPS_SELECT)
-        .eq('mine.user_id', session.userId).gt('starts_at', new Date().toISOString())
-        .order('starts_at').order('id').retry(false), parseUpcomingMeetups),
     groupMeetups: (groupId: string) =>
       read(client.from('meetups').select(GROUP_MEETUPS_SELECT)
-        .eq('group_id', groupId).order('starts_at').order('id').retry(false), parseGroupMeetups),
+        .eq('group_id', groupId).eq('mine.user_id', session.userId)
+        .order('starts_at').order('id').retry(false), parseGroupMeetups),
     meetup: (id: string) =>
       read(client.from('meetups').select(MEETUP_DETAIL_SELECT).eq('id', id).maybeSingle().retry(false), (row) => {
         if (row === null) throw notFound();

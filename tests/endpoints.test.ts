@@ -234,7 +234,7 @@ test('reads: the app\'s own queries fit the shared response schemas', async () =
   const groups = parseMyGroups((await riley.from('groups').select(MY_GROUPS_SELECT)).data);
   assert.equal(groups.length, 2);
   const list = parseGroupMeetups((await riley.from('meetups')
-    .select(GROUP_MEETUPS_SELECT).eq('group_id', MAPLE).order('starts_at')).data);
+    .select(GROUP_MEETUPS_SELECT).eq('group_id', MAPLE).eq('mine.user_id', USER.riley).order('starts_at')).data);
   assert.ok(list.findIndex((m) => m.id === SEEDED.saturday) < list.findIndex((m) => m.id === SEEDED.weeknight));
   for (const [id, kind] of [[SEEDED.saturday, 'exact'], [SEEDED.riverside, 'approximate']] as const) {
     const { data } = await riley.from('meetups').select(MEETUP_DETAIL_SELECT).eq('id', id).single();

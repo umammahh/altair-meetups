@@ -1,9 +1,8 @@
-import type { MeetupSummary } from '@altair/contract';
-import type { ReactNode } from 'react';
+import type { ListedMeetup, MeetupSummary } from '@altair/contract';
 import { Pressable, Text, View } from 'react-native';
 import { formatStart } from './format.ts';
 import { color, font, space } from './theme.ts';
-import { Icon, type IconName, Pill, styles } from './ui.tsx';
+import { Icon, Pill, styles } from './ui.tsx';
 
 export function StatusPill({ meetup }: { meetup: MeetupSummary }) {
   if (meetup.status === 'cancelled') return <Pill tone="danger" icon="close-circle" label="Cancelled" />;
@@ -12,8 +11,8 @@ export function StatusPill({ meetup }: { meetup: MeetupSummary }) {
 }
 
 /** One meetup in a list. Never says where: that is only on the detail screen. */
-export function MeetupCard({ meetup, groupName, pill, onOpen }: {
-  meetup: MeetupSummary; groupName?: string; pill?: ReactNode; onOpen: (id: string) => void;
+export function MeetupCard({ meetup, userId, onOpen }: {
+  meetup: ListedMeetup; userId: string; onOpen: (id: string) => void;
 }) {
   return (
     <Pressable accessibilityRole="button" onPress={() => onOpen(meetup.id)}
@@ -22,11 +21,13 @@ export function MeetupCard({ meetup, groupName, pill, onOpen }: {
       ]}>
       <View style={{ flex: 1, gap: space.s }}>
         <Text style={font.heading} numberOfLines={2}>{meetup.title}</Text>
-        <Line icon="calendar-outline" text={formatStart(meetup.startsAt)} />
-        {!!groupName && <Line icon="people-outline" text={groupName} />}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+          <Icon name="calendar-outline" size={16} tint={color.accent} />
+          <Text style={[font.small, { flex: 1 }]} numberOfLines={1}>{formatStart(meetup.startsAt)}</Text>
+        </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
           <StatusPill meetup={meetup} />
-          {pill}
+          <MinePill meetup={meetup} userId={userId} />
         </View>
       </View>
       <Icon name="chevron-forward" />
@@ -34,11 +35,11 @@ export function MeetupCard({ meetup, groupName, pill, onOpen }: {
   );
 }
 
-function Line({ icon, text }: { icon: IconName; text: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
-      <Icon name={icon} size={16} tint={color.accent} />
-      <Text style={[font.small, { flex: 1 }]} numberOfLines={1}>{text}</Text>
-    </View>
-  );
+function MinePill({ meetup, userId }: { meetup: ListedMeetup; userId: string }) {
+  if (meetup.going) {
+    const over = meetup.status === 'cancelled' || Date.parse(meetup.startsAt) <= Date.now();
+    return <Pill tone="neutral" icon="checkmark" label={over ? 'You were going' : 'You\'re going'} />;
+  }
+  if (meetup.createdBy === userId) return <Pill tone="neutral" icon="create-outline" label="You created this" />;
+  return null;
 }

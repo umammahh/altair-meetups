@@ -7,7 +7,6 @@ import { createApi } from './src/api.ts';
 import { config } from './src/config.ts';
 import { CreateMeetup } from './src/screens/create-meetup.tsx';
 import { GroupMeetups } from './src/screens/group-meetups.tsx';
-import { Home } from './src/screens/home.tsx';
 import { MeetupDetail } from './src/screens/meetup-detail.tsx';
 import { Profile } from './src/screens/profile.tsx';
 import { SignIn } from './src/screens/sign-in.tsx';
@@ -56,7 +55,7 @@ type Opened = { name: 'create'; group: Group } | { name: 'detail'; id: string };
 /** Keyed by session, so signing in as someone else starts from nothing. */
 function SignedIn({ session }: { session: Session }) {
   const api = useMemo(() => createApi(session), [session]);
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>('meetups');
   const [opened, setOpened] = useState<Opened | null>(null);
   const [groupId, setGroupId] = useState<string | null>(null);
   const back = () => setOpened(null);
@@ -67,17 +66,11 @@ function SignedIn({ session }: { session: Session }) {
   if (opened?.name === 'detail') return <MeetupDetail session={session} api={api} id={opened.id} onBack={back} />;
   return (
     <View style={styles.screen}>
-      {tab === 'home' && (
-        <Home api={api} userId={session.userId} onOpen={open} onBrowse={() => setTab('meetups')} />
-      )}
       {tab === 'meetups' && (
-        <GroupMeetups api={api} groupId={groupId} onGroup={setGroupId} onOpen={open}
+        <GroupMeetups api={api} userId={session.userId} groupId={groupId} onGroup={setGroupId} onOpen={open}
           onCreate={(group) => setOpened({ name: 'create', group })} />
       )}
-      {tab === 'profile' && (
-        <Profile api={api} onSignOut={manager.signOut}
-          onGroup={(group) => { setGroupId(group.id); setTab('meetups'); }} />
-      )}
+      {tab === 'profile' && <Profile api={api} onSignOut={manager.signOut} />}
       <TabBar selected={tab} onSelect={setTab} />
     </View>
   );

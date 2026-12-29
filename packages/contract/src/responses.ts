@@ -19,12 +19,11 @@ export const meetupSummary = z.strictObject({
   status: z.enum(['scheduled', 'cancelled']),
 });
 export type MeetupSummary = z.infer<typeof meetupSummary>;
-export const groupMeetupsResponse = z.array(meetupSummary);
 
-/** A meetup on the Home screen. Says nothing about where it is. */
-export const upcomingMeetup = meetupSummary.extend({ groupName: z.string(), going: z.boolean() });
-export type UpcomingMeetup = z.infer<typeof upcomingMeetup>;
-export const upcomingMeetupsResponse = z.array(upcomingMeetup);
+/** A meetup in a group's list. Says nothing about where it is. */
+export const listedMeetup = meetupSummary.extend({ going: z.boolean() });
+export type ListedMeetup = z.infer<typeof listedMeetup>;
+export const groupMeetupsResponse = z.array(listedMeetup);
 
 /** The signed-in person's own name. Never a home location. */
 export const me = z.strictObject({ id: z.uuid(), displayName: z.string() });

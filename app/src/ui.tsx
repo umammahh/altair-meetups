@@ -14,8 +14,8 @@ export function Icon({ name, size = 20, tint = color.muted }: { name: IconName; 
   return <Ionicons name={name} size={size} color={tint} accessible={false} />;
 }
 
-export function Button({ title, onPress, disabled, busy, icon, small, kind = 'primary' }: {
-  title: string; onPress: () => void; disabled?: boolean; busy?: boolean; icon?: IconName; small?: boolean;
+export function Button({ title, onPress, disabled, busy, icon, kind = 'primary' }: {
+  title: string; onPress: () => void; disabled?: boolean; busy?: boolean; icon?: IconName;
   kind?: 'primary' | 'secondary' | 'plain' | 'danger';
 }) {
   const tint = { primary: color.onAccent, secondary: color.accent, plain: color.accent, danger: color.danger }[kind];
@@ -27,7 +27,7 @@ export function Button({ title, onPress, disabled, busy, icon, small, kind = 'pr
       accessibilityState={{ disabled: off, busy: !!busy }}
       disabled={off}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, small && styles.small, buttonKinds[kind], { opacity: pressed ? 0.7 : off ? 0.55 : 1 }]}
+      style={({ pressed }) => [styles.button, buttonKinds[kind], { opacity: pressed ? 0.7 : off ? 0.55 : 1 }]}
     >
       {busy ? <ActivityIndicator color={tint} /> : icon && <Icon name={icon} tint={tint} />}
       <Text style={[font.strong, { color: tint }]}>{title}</Text>
@@ -35,13 +35,13 @@ export function Button({ title, onPress, disabled, busy, icon, small, kind = 'pr
   );
 }
 
-export function IconButton({ icon, label, onPress, floating, bare }: {
-  icon: IconName; label: string; onPress: () => void; floating?: boolean; bare?: boolean;
+export function IconButton({ icon, label, onPress, floating, bare, primary }: {
+  icon: IconName; label: string; onPress: () => void; floating?: boolean; bare?: boolean; primary?: boolean;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={space.xs}
-      style={({ pressed }) => [styles.iconButton, floating && styles.floating, bare && styles.bare, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={bare ? 20 : 24} tint={bare ? color.muted : color.text} />
+      style={({ pressed }) => [styles.iconButton, floating && styles.floating, bare && styles.bare, primary && styles.primary, pressed && { opacity: 0.6 }]}>
+      <Icon name={icon} size={bare ? 20 : 24} tint={primary ? color.onAccent : bare ? color.muted : color.text} />
     </Pressable>
   );
 }
@@ -180,11 +180,11 @@ export const styles = StyleSheet.create({
     minHeight: 50, borderRadius: radius.m, paddingHorizontal: space.l, flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center', gap: space.s,
   },
-  small: { minHeight: 44 },
   iconButton: {
     width: 44, height: 44, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center',
     backgroundColor: color.surface, borderWidth: 1, borderColor: color.border,
   },
+  primary: { backgroundColor: color.accent, borderWidth: 0 },
   bare: { backgroundColor: 'transparent', borderWidth: 0 },
   floating: { shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   rowIcon: {
