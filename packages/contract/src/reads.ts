@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  groupMeetupsResponse, meetupDetail, myGroupsResponse,
+  groupMeetupsResponse, me, meetupDetail, myGroupsResponse, upcomingMeetupsResponse,
 } from './responses.ts';
 
 // The app reads from Supabase directly, under row-level security. These are
@@ -10,7 +10,11 @@ import {
 const summaryColumns = 'id, group_id, created_by, title, starts_at, status';
 
 export const MY_GROUPS_SELECT = 'id, name';
+export const ME_SELECT = 'id, display_name';
 export const GROUP_MEETUPS_SELECT = summaryColumns;
+// Ask with mine.user_id set to the signed-in user, so only their own RSVP comes back.
+export const UPCOMING_MEETUPS_SELECT =
+  `${summaryColumns}, group:groups(name), mine:rsvps(user_id)`;
 export const MEETUP_DETAIL_SELECT =
   `${summaryColumns}, ` +
   'area:meetup_areas(center_lat, center_lng, radius_m), ' +
@@ -47,6 +51,20 @@ export const parseMyGroups = (rows: unknown) => myGroupsResponse.parse(rows);
 
 export const parseGroupMeetups = (rows: unknown) =>
   groupMeetupsResponse.parse(z.array(summaryRow).parse(rows).map(toSummary));
+
+const upcomingRow = summaryRow.extend({
+  group: z.strictObject({ name: z.string() }),
+  mine: z.array(z.strictObject({ user_id: z.string() })).max(1),
+});
+export const parseUpcomingMeetups = (rows: unknown) =>
+  upcomingMeetupsResponse.parse(z.array(upcomingRow).parse(rows).map(({ group, mine, ...summary }) => ({
+    ...toSummary(summary), groupName: group.name, going: mine.length > 0,
+  })));
+
+export function parseMe(input: unknown) {
+  const row = z.strictObject({ id: z.string(), display_name: z.string() }).parse(input);
+  return me.parse({ id: row.id, displayName: row.display_name });
+}
 
 export function parseMeetupDetail(input: unknown) {
   const { area, point, rsvps, ...summary } = detailRow.parse(input);

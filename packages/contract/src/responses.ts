@@ -21,6 +21,15 @@ export const meetupSummary = z.strictObject({
 export type MeetupSummary = z.infer<typeof meetupSummary>;
 export const groupMeetupsResponse = z.array(meetupSummary);
 
+/** A meetup on the Home screen. Says nothing about where it is. */
+export const upcomingMeetup = meetupSummary.extend({ groupName: z.string(), going: z.boolean() });
+export type UpcomingMeetup = z.infer<typeof upcomingMeetup>;
+export const upcomingMeetupsResponse = z.array(upcomingMeetup);
+
+/** The signed-in person's own name. Never a home location. */
+export const me = z.strictObject({ id: z.uuid(), displayName: z.string() });
+export type Me = z.infer<typeof me>;
+
 /** What this member may see on the map: the spot itself, or only an area. */
 export const meetupLocation = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('exact'), placeName: z.string(), lat, lng }),

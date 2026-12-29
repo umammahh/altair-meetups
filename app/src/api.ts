@@ -1,7 +1,8 @@
 import {
   type CreateMeetupRequest, createMeetupRequest, endpoints, type ErrorResponse, errorResponse,
-  GROUP_MEETUPS_SELECT, MEETUP_DETAIL_SELECT, type MeetupDetail, meetupDetail, MY_GROUPS_SELECT,
-  parseGroupMeetups, parseMeetupDetail, parseMyGroups,
+  GROUP_MEETUPS_SELECT, ME_SELECT, MEETUP_DETAIL_SELECT, type MeetupDetail, meetupDetail, MY_GROUPS_SELECT,
+  parseGroupMeetups, parseMe, parseMeetupDetail, parseMyGroups, parseUpcomingMeetups,
+  UPCOMING_MEETUPS_SELECT,
 } from '@altair/contract';
 import type { Session } from './session.ts';
 
@@ -73,6 +74,19 @@ export function createApi(session: Session) {
 
   return {
     myGroups: () => read(client.from('groups').select(MY_GROUPS_SELECT).order('name').retry(false), parseMyGroups),
+    /** Name from the database; email from the sign-in itself, which the app doesn't save. */
+    me: async () => {
+      const [person, auth] = await Promise.all([
+        read(client.from('users').select(ME_SELECT).eq('id', session.userId).single().retry(false), parseMe),
+        session.guard(client.auth.getSession()),
+      ]);
+      return { name: person.displayName, email: auth.data.session?.user.email ?? '' };
+    },
+    /** Everything still to come, in every group the person belongs to. */
+    upcoming: () =>
+      read(client.from('meetups').select(UPCOMING_MEETUPS_SELECT)
+        .eq('mine.user_id', session.userId).gt('starts_at', new Date().toISOString())
+        .order('starts_at').order('id').retry(false), parseUpcomingMeetups),
     groupMeetups: (groupId: string) =>
       read(client.from('meetups').select(GROUP_MEETUPS_SELECT)
         .eq('group_id', groupId).order('starts_at').order('id').retry(false), parseGroupMeetups),
