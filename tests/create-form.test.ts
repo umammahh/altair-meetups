@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatDate, formatTime } from '../app/src/format.ts';
-import { searchPlace } from '../app/src/place-search.ts';
+import { nameAfterSearch, searchPlace } from '../app/src/place-search.ts';
 import { startOfDay, startProblem, tomorrow, withDate, withTime } from '../app/src/start-time.ts';
 
 const now = new Date(2026, 11, 30, 15, 20);
@@ -39,31 +39,42 @@ const answering = (body: unknown, status = 200) => {
 };
 const feature = (coordinates: unknown, properties = {}) => ({ features: [{ geometry: { coordinates }, properties }] });
 
-test('search: sends the typed text, and no sign-in or location', async () => {
+test('search: sends the typed text and a generic app name, and no sign-in or location', async () => {
   const { calls, fetch } = answering({ features: [] });
   await searchPlace('  Café & Park, 5th ', fetch);
   assert.equal(calls.length, 1);
   const url = new URL(calls[0]!.url);
   assert.equal(url.origin, 'https://photon.komoot.io');
   assert.deepEqual(Object.fromEntries(url.searchParams), { limit: '1', lang: 'en', q: 'Café & Park, 5th' });
-  assert.deepEqual(Object.keys(calls[0]!.init!).sort(), ['credentials', 'signal']); // no headers, no body
+  assert.deepEqual(Object.keys(calls[0]!.init!).sort(), ['credentials', 'headers', 'signal']); // no body
+  assert.deepEqual(calls[0]!.init!.headers, { 'User-Agent': 'dog-walk-meetups/1.0' });
   assert.equal(calls[0]!.init!.credentials, 'omit');
 });
 
-test('search: moves to the place, the right way round and zoomed to fit it', async () => {
+test('search: pins the place, the right way round, centred and zoomed to fit it', async () => {
   const park = await searchPlace('Central Park', answering(feature([-73.965, 40.782], {
     name: 'Central Park', city: 'New York', country: 'United States', extent: [-73.98, 40.8, -73.95, 40.76],
   })).fetch);
-  assert.equal(park!.name, 'Central Park, New York, United States');
-  assert.ok(Math.abs(park!.region.latitude - 40.78) < 1e-9);
-  assert.ok(Math.abs(park!.region.longitude + 73.965) < 1e-9);
+  assert.equal(park!.name, 'Central Park');
+  assert.equal(park!.label, 'Central Park, New York, United States');
+  assert.deepEqual(park!.point, { latitude: 40.782, longitude: -73.965 });
+  assert.deepEqual([park!.region.latitude, park!.region.longitude], [40.782, -73.965]);
   assert.ok(park!.region.latitudeDelta >= 0.04 && park!.region.longitudeDelta >= 0.03);
 
   const house = await searchPlace('10 High St', answering(feature([-0.12, 51.5], {
     housenumber: '10', street: 'High Street', city: 'London',
   })).fetch);
-  assert.equal(house!.name, '10 High Street, London');
-  assert.deepEqual([house!.region.latitude, house!.region.longitude], [51.5, -0.12]);
+  assert.equal(house!.name, '10 High Street');
+  assert.equal(house!.label, '10 High Street, London');
+});
+
+test('search: fills an empty place name, and never overwrites one the person wrote', () => {
+  assert.equal(nameAfterSearch('', null, 'Central Park'), 'Central Park');
+  assert.equal(nameAfterSearch('  ', null, 'Central Park'), 'Central Park');
+  assert.equal(nameAfterSearch('By the fountain', null, 'Central Park'), 'By the fountain');
+  // A second search replaces the first one's name, so it can't name the wrong place.
+  assert.equal(nameAfterSearch('Central Park', 'Central Park', 'Hyde Park'), 'Hyde Park');
+  assert.equal(nameAfterSearch('Central Park, east side', 'Central Park', 'Hyde Park'), 'Central Park, east side');
 });
 
 test('search: nothing found is not the same as a failed search', async () => {

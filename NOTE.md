@@ -12,7 +12,7 @@ Draft. Filled in as the build goes; finished in Part 3.
 
 ## Outside services
 
-- The search box on the create screen's full-screen map sends the text you typed to [Photon](https://photon.komoot.io), a free OpenStreetMap search run by komoot. It is sent only when you press search. The request carries nothing about the member, group or meetup, but komoot, like any website, sees the phone's IP address. The app never asks for the phone's location.
+- The search boxes on the create screen send the text you typed to [Photon](https://photon.komoot.io), a free OpenStreetMap search run by komoot. It is sent only when you press search. The request also carries a generic app name, because Photon refuses Android's default one, and nothing about the member, group or meetup, but komoot, like any website, sees the phone's IP address. The app never asks for the phone's location.
 - Photon needs no key or account. Its terms ask for fair use and promise no availability, so a real launch would need a paid or self-hosted search. If it is down, tapping the map and typing coordinates still work.
 - Expo's own address lookup was ruled out: on Android it needs location permission. The maps themselves come from Apple on iPhone and Google on Android.
 

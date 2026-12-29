@@ -4,6 +4,8 @@ import { Keyboard, ScrollView, Text, View } from 'react-native';
 import MapView, { type LatLng, Marker } from 'react-native-maps';
 import { type Api, ApiError, messageOf } from '../api.ts';
 import { regionFor } from '../map-region.ts';
+import { nameAfterSearch } from '../place-search.ts';
+import { PlaceSearch, SearchCredit } from '../place-search-box.tsx';
 import { PointPicker } from '../point-picker.tsx';
 import { SessionEnded } from '../session.ts';
 import { tomorrow } from '../start-time.ts';
@@ -30,6 +32,7 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
   const [error, setError] = useState<ApiError | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const map = useRef<MapView>(null);
+  const filledName = useRef<string | null>(null);
 
   const fieldError = (path: string) => error?.fields.find((f) => f.path === path)?.message;
   // A corrected field stops showing its old error straight away.
@@ -44,6 +47,14 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
     setLat(latitude.toFixed(6));
     setLng(longitude.toFixed(6));
     edited('meetingPoint.lat', 'meetingPoint.lng');
+  };
+
+  const fillName = (found: string) => {
+    const name = nameAfterSearch(placeName, filledName.current, found);
+    if (name === placeName) return;
+    filledName.current = name;
+    setPlaceName(name);
+    edited('meetingPoint.placeName');
   };
 
   const submit = async () => {
@@ -92,9 +103,14 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
               group sees the general area.
             </Text>
           </View>
-          <Field label="Place name" icon="location-outline" value={placeName} onChangeText={(text) => { setPlaceName(text); edited('meetingPoint.placeName'); }}
-            placeholder="North gate, Linden Park" error={fieldError('meetingPoint.placeName')} />
-          <Text style={font.label}>Tap the map to drop the pin, or type coordinates</Text>
+          <View style={{ gap: space.xs }}>
+            <Text style={font.label}>Search, or tap the map to drop the pin</Text>
+            <PlaceSearch onFound={(place) => {
+              map.current?.animateToRegion(place.region, 600);
+              setPoint(place.point);
+              fillName(place.name);
+            }} />
+          </View>
           <View>
             <MapView ref={map} style={styles.map} initialRegion={TOWN}
               onPress={(e) => setPoint(e.nativeEvent.coordinate)}
@@ -106,6 +122,9 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
                 onPress={() => { Keyboard.dismiss(); setMapOpen(true); }} />
             </View>
           </View>
+          <SearchCredit />
+          <Field label="Place name" icon="location-outline" value={placeName} onChangeText={(text) => { setPlaceName(text); edited('meetingPoint.placeName'); }}
+            placeholder="North gate, Linden Park" error={fieldError('meetingPoint.placeName')} />
           <View style={{ flexDirection: 'row', gap: space.m }}>
             <View style={{ flex: 1 }}>
               <Field label="Latitude" value={lat} onChangeText={(text) => { setLat(text); edited('meetingPoint.lat'); }} keyboardType="numbers-and-punctuation"
@@ -127,9 +146,10 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
       {mapOpen && (
         <PointPicker point={pointIsValid ? point : null} region={pointIsValid ? regionFor(point) : TOWN}
           onClose={() => setMapOpen(false)}
-          onDone={(picked) => {
+          onDone={(picked, foundName) => {
             setMapOpen(false);
             setPoint(picked);
+            if (foundName) fillName(foundName);
             map.current?.animateToRegion(regionFor(picked), 0);
           }} />
       )}
