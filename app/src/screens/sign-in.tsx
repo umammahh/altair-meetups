@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Keyboard, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionManager } from '../session.ts';
 import { color, font, space } from '../theme.ts';
@@ -10,7 +10,7 @@ export function SignIn({ manager, message }: { manager: SessionManager; message:
   const insets = useSafeAreaInsets();
   // A share of the screen, so the button stays on screen on small phones.
   const photoHeight = Math.round(useWindowDimensions().height * 0.38);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
