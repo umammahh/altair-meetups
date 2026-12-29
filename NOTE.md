@@ -10,6 +10,12 @@ Draft. Filled in as the build goes; finished in Part 3.
 - Withdrawing is allowed after the start as well as after a cancel. Withdrawing returns a member to the approximate area.
 - Creators may RSVP to their own meetup but aren't added automatically.
 
+## Outside services
+
+- The search box on the create screen's full-screen map sends the text you typed to [Photon](https://photon.komoot.io), a free OpenStreetMap search run by komoot. It is sent only when you press search. The request carries nothing about the member, group or meetup, but komoot, like any website, sees the phone's IP address. The app never asks for the phone's location.
+- Photon needs no key or account. Its terms ask for fair use and promise no availability, so a real launch would need a paid or self-hosted search. If it is down, tapping the map and typing coordinates still work.
+- Expo's own address lookup was ruled out: on Android it needs location permission. The maps themselves come from Apple on iPhone and Google on Android.
+
 ## Known limits
 
 - The write server checks a session token's signature and expiry, not whether the user has since signed out. A token copied before sign-out keeps working until it expires, up to an hour. Group membership is still checked on every request. Asking Supabase Auth about each token would close the gap, at the cost of an extra call per write.
