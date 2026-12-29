@@ -287,6 +287,17 @@ test('sign-in: a wrong password is explained and leaves nobody signed in', async
   assert.equal(p.current(), null);
 });
 
+test('sign-in: too many attempts is explained, not blamed on the connection', async () => {
+  const answering = (status: number) => new SessionManager({
+    supabaseUrl, publishableKey, apiUrl: API,
+    fetch: async () => new Response(JSON.stringify({ code: 'over_request_rate_limit', msg: 'Request rate limit reached' }), {
+      status, headers: { 'Content-Type': 'application/json' },
+    }),
+  }, keychain().storage);
+  assert.match((await answering(429).signIn('sam@example.test', 'x'))!, /Too many sign-in attempts/);
+  assert.match((await answering(503).signIn('sam@example.test', 'x'))!, /Can't reach the server/);
+});
+
 test('refusals are shown, with the meetup re-read', async () => {
   const p = phone();
   const id = await givenMeetup('avery', MAPLE);

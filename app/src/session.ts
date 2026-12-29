@@ -225,7 +225,9 @@ export class SessionManager {
     const error = await this.#open(attempt, (auth) =>
       auth.signInWithPassword({ email: email.trim(), password }));
     if (!error) return null;
-    return error.status === 400 ? 'That email and password don\'t match.' : UNREACHABLE;
+    if (error.status === 400) return 'That email and password don\'t match.';
+    if (error.status === 429) return 'Too many sign-in attempts. Wait a few minutes, then try again.';
+    return UNREACHABLE;
   }
 
   /** Clears the screen and the saved tokens first, then tells Supabase. */
