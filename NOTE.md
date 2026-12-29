@@ -13,3 +13,5 @@ Draft. Filled in as the build goes; finished in Part 3.
 ## Known limits
 
 - The write server checks a session token's signature and expiry, not whether the user has since signed out. A token copied before sign-out keeps working until it expires, up to an hour. Group membership is still checked on every request. Asking Supabase Auth about each token would close the gap, at the cost of an extra call per write.
+- People stay signed in until they sign out. Only the access and refresh tokens are saved, in the iPhone's Keychain, readable only while the phone is unlocked and never copied to a backup. iOS can keep Keychain items after an app is deleted, so signing out, not deleting the app, is what removes them.
+- After withdrawing, the app no longer holds the exact spot. When iOS actually wipes that memory is up to iOS, and the map may keep background images of the area.
