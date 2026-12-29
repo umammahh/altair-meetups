@@ -8,7 +8,7 @@ import { MeetupStore } from '../meetup-store.ts';
 import type { Session } from '../session.ts';
 import { color, font, space } from '../theme.ts';
 import {
-  Avatar, Button, Card, EmptyState, IconButton, Loading, Notice, Pill, Problem, Row, styles,
+  Avatar, Button, Card, EmptyState, Header, IconButton, Loading, Notice, Pill, Problem, Row, styles,
 } from '../ui.tsx';
 
 export function MeetupDetail({ session, api, id, onBack }: {
@@ -32,14 +32,12 @@ export function MeetupDetail({ session, api, id, onBack }: {
 function Content({ store, userId, onBack }: { store: MeetupStore; userId: string; onBack: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.state);
   const [mapOpen, setMapOpen] = useState(false);
-  const header = (
-    <View style={styles.header}><IconButton icon="chevron-back" label="Back" onPress={onBack} /></View>
-  );
+  const back = <IconButton icon="chevron-back" label="Back" onPress={onBack} />;
 
   if (state.status !== 'ready') {
     return (
       <>
-        {header}
+        <Header title="" left={back} />
         {state.status === 'loading'
           ? <Loading label="Loading meetup..." />
           : <Problem message={state.message} retry={store.load} />}
@@ -64,13 +62,10 @@ function Content({ store, userId, onBack }: { store: MeetupStore; userId: string
 
   return (
     <>
-      {header}
+      <Header title={meetup.title} left={back} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: space.s }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={store.load} tintColor={color.accent} />}>
-        <View style={{ gap: space.s }}>
-          <StatusPill meetup={meetup} />
-          <Text accessibilityRole="header" style={font.title}>{meetup.title}</Text>
-        </View>
+        <StatusPill meetup={meetup} />
         {!!notice && <Notice message={notice} />}
 
         <Card>

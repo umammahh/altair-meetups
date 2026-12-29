@@ -50,7 +50,7 @@ export function Header({ title, left, right }: { title: string; left?: ReactNode
   return (
     <View style={styles.header}>
       {left}
-      <Text accessibilityRole="header" style={[font.title, { flex: 1 }]} numberOfLines={2}>{title}</Text>
+      {title ? <Text accessibilityRole="header" style={[font.title, { flex: 1 }]}>{title}</Text> : null}
       {right}
     </View>
   );
