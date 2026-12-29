@@ -1,10 +1,10 @@
 // One user's identity must not carry over when a connection is reused.
 // Every pool here has a single connection, so reuse is certain, not likely.
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { createDb } from '../server/src/db.ts';
-import { cleanUp, SEEDED, USER } from './helpers.ts';
+import { cleanUp, givenMeetup, MAPLE, rsvpAs, USER } from './helpers.ts';
 
 const pools: pg.Pool[] = [];
 const oneConnection = () => {
@@ -18,12 +18,19 @@ after(async () => {
   await cleanUp();
 });
 
+// Its own meetup, so using the app can't change the result.
+let walk: string;
+before(async () => {
+  walk = await givenMeetup('avery', MAPLE);
+  await rsvpAs('riley', walk);
+});
+
 const LOOK = `
   select pg_backend_pid() as pid,
     current_setting('request.jwt.claims', true) as claims,
-    (select count(*)::int from public.meetups where id = '${SEEDED.saturday}') as meetups,
-    (select count(*)::int from public.meetup_points where meetup_id = '${SEEDED.saturday}') as points`;
-const look = async (q: pg.Pool | pg.PoolClient) => (await q.query(LOOK)).rows[0];
+    (select count(*)::int from public.meetups where id = $1) as meetups,
+    (select count(*)::int from public.meetup_points where meetup_id = $1) as points`;
+const look = async (q: pg.Pool | pg.PoolClient) => (await q.query(LOOK, [walk])).rows[0];
 
 test('the next user on the same connection gets their own access, not the last user\'s', async () => {
   const { db } = oneConnection();

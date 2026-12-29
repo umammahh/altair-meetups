@@ -9,7 +9,7 @@ import { createApp } from '../server/src/app.ts';
 import { createVerifier } from '../server/src/auth.ts';
 import { createDb } from '../server/src/db.ts';
 import {
-  as, cleanUp, givenMeetup, MAPLE, NAMES, type Name, owner, POINT, RIVERSIDE, SEEDED, track, USER,
+  as, cleanUp, givenMeetup, MAPLE, NAMES, type Name, owner, POINT, RIVERSIDE, rsvpAs, SEEDED, track, USER,
 } from './helpers.ts';
 
 // Two connections for everyone, so requests constantly reuse each other's.
@@ -230,20 +230,24 @@ test('faults: the reply and the log never repeat database details', async (t) =>
 });
 
 test('reads: the app\'s own queries fit the shared response schemas', async () => {
+  const later = await givenMeetup('jordan', MAPLE, '3 days');
+  const joined = await givenMeetup('avery', MAPLE, '2 days');
+  const other = await givenMeetup('morgan', RIVERSIDE);
+  await rsvpAs('riley', joined);
   const riley = await as('riley');
   const groups = parseMyGroups((await riley.from('groups').select(MY_GROUPS_SELECT)).data);
   assert.equal(groups.length, 2);
   const list = parseGroupMeetups((await riley.from('meetups')
     .select(GROUP_MEETUPS_SELECT).eq('group_id', MAPLE).eq('mine.user_id', USER.riley).order('starts_at')).data);
-  assert.ok(list.findIndex((m) => m.id === SEEDED.saturday) < list.findIndex((m) => m.id === SEEDED.weeknight));
-  for (const [id, kind] of [[SEEDED.saturday, 'exact'], [SEEDED.riverside, 'approximate']] as const) {
+  assert.ok(list.findIndex((m) => m.id === joined) < list.findIndex((m) => m.id === later));
+  for (const [id, kind] of [[joined, 'exact'], [other, 'approximate']] as const) {
     const { data } = await riley.from('meetups').select(MEETUP_DETAIL_SELECT).eq('id', id).single();
     assert.equal(parseMeetupDetail(data).location.kind, kind);
   }
 });
 
 test('response schemas refuse extra fields, such as a home location', async () => {
-  const detail = ok(await send('riley', 'rsvp', SEEDED.saturday)); // already going: changes nothing
+  const detail = ok(await send('riley', 'rsvp', await givenMeetup('avery', MAPLE)));
   assert.throws(() => meetupDetail.parse({ ...detail, homeLat: 40 }));
   assert.throws(() => meetupDetail.parse({
     ...detail, attendees: [{ ...detail.attendees[0], homeLat: 40 }],
