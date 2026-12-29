@@ -1,20 +1,29 @@
-import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Keyboard, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionManager } from '../session.ts';
-import { color, font, radius, space } from '../theme.ts';
+import { color, font, space } from '../theme.ts';
 import { Button, Field, IconButton, Notice, styles } from '../ui.tsx';
 
 export function SignIn({ manager, message }: { manager: SessionManager; message: string | null }) {
   const insets = useSafeAreaInsets();
-  // Shorter on small phones, so the button stays on screen.
-  const photoHeight = Math.min(320, useWindowDimensions().height * 0.32);
+  // A share of the screen, so the button stays on screen on small phones.
+  const photoHeight = Math.round(useWindowDimensions().height * 0.38);
+  const scroll = useRef<ScrollView>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(message);
   const ready = !!email.trim() && !!password && !busy;
+
+  // Lift the whole form above the keyboard, not just the field being typed in.
+  const showForm = () => scroll.current?.scrollToEnd({ animated: true });
+  useEffect(() => {
+    const listener = Keyboard.addListener('keyboardDidShow', showForm);
+    return () => listener.remove();
+  }, []);
 
   const submit = async () => {
     if (!ready) return;
@@ -27,12 +36,16 @@ export function SignIn({ manager, message }: { manager: SessionManager; message:
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}
-      keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets bounces={false}>
+    <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}
+      keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets bounces={false}
+      onContentSizeChange={() => { if (Keyboard.isVisible()) showForm(); }}>
       {/* Photo credit: see README.md */}
-      <Image source={require('../../assets/photos/evening-walk.jpg')} style={{ width: '100%', height: photoHeight }} resizeMode="cover"
-        accessibilityLabel="A person walking their dog down a country path at sunset" />
-      <View style={local.sheet}>
+      <View style={{ height: photoHeight }}>
+        <Image source={require('../../assets/photos/evening-walk.jpg')} style={{ width: '100%', height: '100%' }} resizeMode="cover"
+          accessibilityLabel="A person walking their dog down a country path at sunset" />
+        <LinearGradient colors={fade} locations={[0, 0.35, 0.7, 1]} style={local.fade} pointerEvents="none" />
+      </View>
+      <View style={local.form}>
         <View style={{ alignItems: 'center', gap: space.xs }}>
           <Text accessibilityRole="header" style={font.display}>Altair</Text>
           <Text style={[font.body, { color: color.muted, textAlign: 'center' }]}>
@@ -59,11 +72,15 @@ export function SignIn({ manager, message }: { manager: SessionManager; message:
   );
 }
 
+// The background colour, from clear to solid.
+const fade = [`${color.background}00`, `${color.background}66`, `${color.background}D9`, color.background] as const;
+
 const local = StyleSheet.create({
-  // Overlaps the photo, and centres its contents in whatever space is left.
-  sheet: {
-    flexGrow: 1, justifyContent: 'center', gap: space.xl, marginTop: -radius.l, padding: space.xl,
-    borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, backgroundColor: color.background,
+  // Only the path below their feet, which end 78% of the way down the photo.
+  // One point past the photo's edge, so no thin line shows there.
+  fade: { position: 'absolute', left: 0, right: 0, bottom: -1, height: '21%' },
+  form: {
+    gap: space.xxl, paddingHorizontal: space.xl, paddingBottom: space.xl,
     width: '100%', maxWidth: 480, alignSelf: 'center',
   },
 });
