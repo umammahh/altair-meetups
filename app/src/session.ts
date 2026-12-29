@@ -18,6 +18,9 @@ const TIMEOUT_MS = 15_000;
  * nor deliver its answer to the new user's screens.
  */
 export class Session {
+  static #count = 0;
+  /** Different for every sign-in, even by the same person. */
+  readonly key = ++Session.#count;
   /** Set once Supabase has confirmed who this is, before any screen sees it. */
   userId = '';
   readonly backend: Backend;
