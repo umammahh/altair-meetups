@@ -29,8 +29,9 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.screen}>
-        <StatusBar style="dark" />
+      <StatusBar style="dark" />
+      {/* Sign-in handles its own edges, so its photo can reach the top. */}
+      <SafeAreaView style={styles.screen} edges={state.status === 'signedOut' ? [] : ['top', 'bottom']}>
         {state.status === 'restoring' && <Loading label="Connecting..." />}
         {state.status === 'offline' && (
           <View style={styles.center}>
