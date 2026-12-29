@@ -93,6 +93,17 @@ export const cancelAs = (name: Name, meetupId: string) =>
   serverAs(name, async (db) =>
     (await db.query(`update public.meetups set status = 'cancelled' where id = $1`, [meetupId])).rowCount);
 
+/** The write server's role, changing whatever it likes: the database decides. */
+export const editAs = (name: Name, meetupId: string, set: string, values: unknown[] = []) =>
+  serverAs(name, async (db) =>
+    (await db.query(`update public.meetups set ${set} where id = $1`, [meetupId, ...values])).rowCount);
+export const movePointAs = (name: Name, meetupId: string, point = MOVED) =>
+  serverAs(name, async (db) => (await db.query(
+    'update public.meetup_points set place_name = $2, lat = $3, lng = $4 where meetup_id = $1',
+    [meetupId, point.place, point.lat, point.lng])).rowCount);
+/** About 3 km from POINT, so in a different square of the map. */
+export const MOVED = { place: 'Bandstand, Mill Pond', lat: 40.021357, lng: -99.976543 };
+
 export const SEEDED = { saturday: id('c3', 1), weeknight: id('c3', 2), riverside: id('c3', 3) };
 
 export const rsvpAs = (name: Name, meetupId: string) =>
