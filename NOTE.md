@@ -9,3 +9,7 @@ Draft. Filled in as the build goes; finished in Part 3.
 - The same applies to a creator who leaves: they can't see or cancel the meetup, and nobody else can cancel it in the app. Only the database owner could. A real product would need a group admin or a handover.
 - Withdrawing is allowed after the start as well as after a cancel. Withdrawing returns a member to the approximate area.
 - Creators may RSVP to their own meetup but aren't added automatically.
+
+## Known limits
+
+- The write server checks a session token's signature and expiry, not whether the user has since signed out. A token copied before sign-out keeps working until it expires, up to an hour. Group membership is still checked on every request. Asking Supabase Auth about each token would close the gap, at the cost of an extra call per write.
