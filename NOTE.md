@@ -21,3 +21,9 @@ Draft. Filled in as the build goes; finished in Part 3.
 - The write server checks a session token's signature and expiry, not whether the user has since signed out. A token copied before sign-out keeps working until it expires, up to an hour. Group membership is still checked on every request. Asking Supabase Auth about each token would close the gap, at the cost of an extra call per write.
 - People stay signed in until they sign out. Only the access and refresh tokens are saved, in the iPhone's Keychain, readable only while the phone is unlocked and never copied to a backup. iOS can keep Keychain items after an app is deleted, so signing out, not deleting the app, is what removes them.
 - After withdrawing, the app no longer holds the exact spot. When iOS actually wipes that memory is up to iOS, and the map may keep background images of the area.
+- The write server has no rate limiting, so a member could create meetups or RSVP and withdraw as fast as they like. Supabase limits sign-in attempts, but only per network address.
+- Supabase returns at most 1000 rows per request and there is no paging. In a group with more meetups than that, the list would show the oldest 1000 and silently leave out the newest.
+- Screens don't update live. Someone else's RSVP, or a cancelled meetup, shows only after reopening the screen or pulling to refresh.
+- If the connection drops after the server has created a meetup but before the reply arrives, trying again creates a second one. The app warns about this, but the server doesn't detect duplicates.
+- Deleting a user's account deletes every meetup they created, with its RSVPs, for the whole group.
+- This setup is for local use: default Supabase passwords and plain HTTP on the local network. Production would use hosted Supabase with a strong database password, and HTTPS for both Supabase and the write server.
