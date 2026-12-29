@@ -1,7 +1,8 @@
 import type { Group } from '@altair/contract';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import type { Api } from '../api.ts';
-import { Button, formatStart, Header, Loading, Problem, styles } from '../ui.tsx';
+import { formatStart } from '../format.ts';
+import { Button, Header, Loading, Problem, styles } from '../ui.tsx';
 import { useLoad } from '../use-load.ts';
 
 type Props = {
