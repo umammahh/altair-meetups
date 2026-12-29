@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import {
-  endpoints, errorResponse, type MeetupDetail, meetupDetail, parseGroupMeetups,
+  endpoints, errorResponse, latestStart, type MeetupDetail, meetupDetail, parseGroupMeetups,
   parseMeetupDetail, parseMyGroups, GROUP_MEETUPS_SELECT, MEETUP_DETAIL_SELECT, MY_GROUPS_SELECT,
 } from '@altair/contract';
 import pg from 'pg';
@@ -94,12 +94,14 @@ test('create: invalid input is refused, naming the field', async () => {
     ['startsAt', { ...good, startsAt: 'tomorrow' }],
     ['startsAt', { ...good, startsAt: '2099-01-01T10:00:00' }], // no time zone
     ['title', { ...good, title: '   ' }],
+    ['title', { ...good, title: '\u200b\u2060 \u3164' }], // only invisible characters
     ['title', { ...good, title: 'x'.repeat(81) }],
     ['title', { ...good, title: 'a\u0000b' }],
     ['title', { ...good, title: undefined }],
     ['groupId', { ...good, groupId: 'maple' }],
     ['meetingPoint.placeName', { ...good, meetingPoint: { ...good.meetingPoint, placeName: '' } }],
     ['meetingPoint.placeName', { ...good, meetingPoint: { ...good.meetingPoint, placeName: 'x'.repeat(121) } }],
+    ['meetingPoint.placeName', { ...good, meetingPoint: { ...good.meetingPoint, placeName: '\u200d\ufe0f' } }],
     ['meetingPoint.lat', { ...good, meetingPoint: { ...good.meetingPoint, lat: 90.1 } }],
     ['meetingPoint.lng', { ...good, meetingPoint: { ...good.meetingPoint, lng: -181 } }],
     ['meetingPoint.lat', { ...good, meetingPoint: { ...good.meetingPoint, lat: '40' } }],
@@ -113,6 +115,13 @@ test('create: invalid input is refused, naming the field', async () => {
   refused(await create('sam', { ...good, title: 'x'.repeat(20_000) }), 400, 'invalid_input');
   const emoji = ok(await create('sam', { ...good, title: '🐕'.repeat(80) }), 201);
   track(emoji.id);
+});
+
+test('create: a start more than a year ahead is refused with a clear reason', async () => {
+  const at = (ms: number) => new Date(latestStart().getTime() + ms).toISOString();
+  const error = refused(await create('sam', { ...valid(), startsAt: at(60_000) }), 400, 'invalid_input');
+  assert.deepEqual(error.fields, [{ path: 'startsAt', message: 'Start time can\'t be more than a year ahead' }]);
+  track(ok(await create('sam', { ...valid(), startsAt: at(-60_000) }), 201).id);
 });
 
 test('create: a forged creator or status is refused, not ignored', async () => {

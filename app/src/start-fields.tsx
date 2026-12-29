@@ -1,3 +1,4 @@
+import { latestStart } from '@altair/contract';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,7 +21,7 @@ export function StartFields({ value, error, onChange }: {
   const settings = (part: Part) => ({
     mode: part,
     value,
-    ...(part === 'date' && { minimumDate: startOfDay(new Date()) }),
+    ...(part === 'date' && { minimumDate: startOfDay(new Date()), maximumDate: latestStart() }),
     onValueChange: (_: unknown, picked: Date) =>
       onChange(part === 'date' ? withDate(value, picked) : withTime(value, picked)),
   });

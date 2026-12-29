@@ -1,10 +1,19 @@
 import { z } from 'zod';
 
+// Characters that take up no ink: spaces, controls, joiners, fillers, variation
+// selectors and tags. They are fine inside a name (emoji and many languages
+// need them), but a name can't be made only of them. Written out because the
+// phone's JavaScript engine may not know Unicode's own names for these groups.
+const ONLY_INVISIBLE =
+  /^[\s\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]*$/u;
+export const hasVisibleText = (s: string) => !ONLY_INVISIBLE.test(s);
+
 // Count characters the way Postgres does, so an emoji is one, not two.
 const text = (label: string, max: number) =>
   z.string({ error: `${label} is required` })
     .trim()
-    .min(1, `${label} is required`)
+    .min(1, { error: `${label} is required`, abort: true })
+    .refine(hasVisibleText, `${label} needs at least one visible character`)
     .refine((s) => [...s].length <= max, `${label} must be ${max} characters or fewer`)
     .refine((s) => !/[\u0000-\u001f\u007f]/.test(s), `${label} contains characters that can't be used`);
 
@@ -21,13 +30,22 @@ export const meetingPoint = z.strictObject({
   lng: coordinate('Longitude', 180),
 });
 
+/** Meetups can start up to one year ahead. The app's date picker stops here too. */
+export function latestStart(now = new Date()) {
+  const latest = new Date(now);
+  latest.setUTCFullYear(latest.getUTCFullYear() + 1);
+  return latest;
+}
+export const START_TOO_FAR = 'Start time can\'t be more than a year ahead';
+
 // Strict: an unknown field, such as a creator, is an error rather than ignored.
 export const createMeetupRequest = z.strictObject({
   groupId: z.uuid('Choose a group'),
   title: text('Title', 80),
   startsAt: z.iso
     .datetime({ offset: true, error: 'Start time must be a date and time with a time zone' })
-    .refine((s) => Date.parse(s) > Date.now(), 'Start time must be in the future'),
+    .refine((s) => Date.parse(s) > Date.now(), 'Start time must be in the future')
+    .refine((s) => Date.parse(s) <= latestStart().getTime(), START_TOO_FAR),
   meetingPoint,
 });
 export type CreateMeetupRequest = z.infer<typeof createMeetupRequest>;

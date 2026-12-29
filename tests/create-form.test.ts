@@ -2,6 +2,7 @@
 // The search tests use a stand-in, so running them never contacts Photon.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { latestStart } from '@altair/contract';
 import { formatDate, formatTime } from '../app/src/format.ts';
 import { nameAfterSearch, searchPlace } from '../app/src/place-search.ts';
 import { startOfDay, startProblem, tomorrow, withDate, withTime } from '../app/src/start-time.ts';
@@ -27,6 +28,13 @@ test('past starts: today is allowed only at a later time', () => {
   assert.match(startProblem(now, now)!, /already passed/);
   assert.equal(startProblem(tomorrow(now), now), undefined);
   assert.deepEqual(tomorrow(new Date(2026, 11, 31, 23, 50)), new Date(2027, 0, 1, 23, 0));
+});
+
+test('a start can be up to a year ahead, and no further', () => {
+  const last = latestStart(now);
+  assert.equal(last.getTime(), new Date(2027, 11, 30, 15, 20).getTime());
+  assert.equal(startProblem(last, now), undefined);
+  assert.match(startProblem(new Date(last.getTime() + 60_000), now)!, /more than a year ahead/);
 });
 
 const answering = (body: unknown, status = 200) => {

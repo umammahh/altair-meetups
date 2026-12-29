@@ -1,3 +1,5 @@
+import { latestStart, START_TOO_FAR } from '@altair/contract';
+
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 /** What a new meetup starts with: this time tomorrow, on the hour. */
@@ -13,6 +15,8 @@ export const withDate = (current: Date, picked: Date) =>
 export const withTime = (current: Date, picked: Date) =>
   new Date(current.getFullYear(), current.getMonth(), current.getDate(), picked.getHours(), picked.getMinutes());
 
-/** The date picker refuses past days, but today at an earlier time is still past. */
-export const startProblem = (startsAt: Date, now = new Date()) =>
-  startsAt > now ? undefined : 'That time has already passed. Pick a later one.';
+/** The date picker limits the days, but on the first and last day the time matters too. */
+export function startProblem(startsAt: Date, now = new Date()) {
+  if (startsAt <= now) return 'That time has already passed. Pick a later one.';
+  return startsAt > latestStart(now) ? START_TOO_FAR : undefined;
+}
