@@ -14,8 +14,8 @@ export function Icon({ name, size = 20, tint = color.muted }: { name: IconName; 
   return <Ionicons name={name} size={size} color={tint} accessible={false} />;
 }
 
-export function Button({ title, onPress, disabled, busy, icon, kind = 'primary' }: {
-  title: string; onPress: () => void; disabled?: boolean; busy?: boolean; icon?: IconName;
+export function Button({ title, onPress, disabled, busy, icon, small, kind = 'primary' }: {
+  title: string; onPress: () => void; disabled?: boolean; busy?: boolean; icon?: IconName; small?: boolean;
   kind?: 'primary' | 'secondary' | 'plain' | 'danger';
 }) {
   const tint = { primary: color.onAccent, secondary: color.accent, plain: color.accent, danger: color.danger }[kind];
@@ -27,7 +27,7 @@ export function Button({ title, onPress, disabled, busy, icon, kind = 'primary' 
       accessibilityState={{ disabled: off, busy: !!busy }}
       disabled={off}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, buttonKinds[kind], { opacity: pressed ? 0.7 : off ? 0.55 : 1 }]}
+      style={({ pressed }) => [styles.button, small && styles.small, buttonKinds[kind], { opacity: pressed ? 0.7 : off ? 0.55 : 1 }]}
     >
       {busy ? <ActivityIndicator color={tint} /> : icon && <Icon name={icon} tint={tint} />}
       <Text style={[font.strong, { color: tint }]}>{title}</Text>
@@ -136,8 +136,8 @@ export function Notice({ message }: { message: string }) {
   );
 }
 
-export function Field({ label, error, icon, right, style, ...input }: TextInputProps & {
-  label: string; error?: string | undefined; icon?: IconName; right?: ReactNode;
+export function Field({ label, hint, error, icon, right, style, ...input }: TextInputProps & {
+  label: string; hint?: string; error?: string | undefined; icon?: IconName; right?: ReactNode;
 }) {
   return (
     <View style={{ gap: space.xs }}>
@@ -148,9 +148,14 @@ export function Field({ label, error, icon, right, style, ...input }: TextInputP
           style={[font.body, { lineHeight: undefined, flex: 1, paddingVertical: space.m }, style]} {...input} />
         {right}
       </View>
-      {!!error && <Text style={[font.small, { color: color.danger }]}>{error}</Text>}
+      <FieldError message={error} />
+      {!!hint && <Text style={font.small}>{hint}</Text>}
     </View>
   );
+}
+
+export function FieldError({ message }: { message: string | undefined }) {
+  return message ? <Text style={[font.small, { color: color.danger }]}>{message}</Text> : null;
 }
 
 const buttonKinds = StyleSheet.create({
@@ -175,6 +180,7 @@ export const styles = StyleSheet.create({
     minHeight: 50, borderRadius: radius.m, paddingHorizontal: space.l, flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center', gap: space.s,
   },
+  small: { minHeight: 44 },
   iconButton: {
     width: 44, height: 44, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center',
     backgroundColor: color.surface, borderWidth: 1, borderColor: color.border,
@@ -207,12 +213,4 @@ export const styles = StyleSheet.create({
     borderWidth: 1, borderColor: color.border, borderRadius: radius.m, backgroundColor: color.surface,
   },
   map: { height: 220, borderRadius: radius.s, overflow: 'hidden' },
-
-  // Used by the list and create screens until they are redesigned next.
-  cardTitle: font.heading,
-  label: font.label,
-  muted: font.small,
-  error: { ...font.small, color: color.danger },
-  notice: { ...font.body, color: color.danger, backgroundColor: color.dangerSoft, padding: space.m, borderRadius: radius.m, overflow: 'hidden' },
-  cancelled: { ...font.label, color: color.danger },
 });

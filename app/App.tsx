@@ -1,17 +1,20 @@
 import type { Group } from '@altair/contract';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { createApi } from './src/api.ts';
 import { config } from './src/config.ts';
 import { CreateMeetup } from './src/screens/create-meetup.tsx';
 import { GroupMeetups } from './src/screens/group-meetups.tsx';
+import { Home } from './src/screens/home.tsx';
 import { MeetupDetail } from './src/screens/meetup-detail.tsx';
+import { Profile } from './src/screens/profile.tsx';
 import { SignIn } from './src/screens/sign-in.tsx';
 import { secureTokens } from './src/secure-tokens.ts';
 import { type Session, SessionManager } from './src/session.ts';
-import { Button, Loading, styles } from './src/ui.tsx';
+import { type Tab, TabBar } from './src/tab-bar.tsx';
+import { Button, EmptyState, Loading, styles } from './src/ui.tsx';
 
 const manager = new SessionManager(
   { ...config, fetch: (input, init) => fetch(input, init) },
@@ -35,7 +38,7 @@ export default function App() {
         {state.status === 'restoring' && <Loading label="Connecting..." />}
         {state.status === 'offline' && (
           <View style={styles.center}>
-            <Text>Can't reach the server. You're still signed in.</Text>
+            <EmptyState icon="cloud-offline-outline" title="Can't reach the server" text="You're still signed in." />
             <Button title="Try again" onPress={manager.restore} />
             <Button kind="plain" title="Sign out" onPress={manager.signOut} />
           </View>
@@ -47,30 +50,35 @@ export default function App() {
   );
 }
 
-type Screen = { name: 'list' } | { name: 'create'; group: Group } | { name: 'detail'; id: string };
+/** Opened on top of a tab. Going back returns to that tab. */
+type Opened = { name: 'create'; group: Group } | { name: 'detail'; id: string };
 
 /** Keyed by session, so signing in as someone else starts from nothing. */
 function SignedIn({ session }: { session: Session }) {
   const api = useMemo(() => createApi(session), [session]);
-  const [view, setView] = useState<Screen>({ name: 'list' });
+  const [tab, setTab] = useState<Tab>('home');
+  const [opened, setOpened] = useState<Opened | null>(null);
   const [groupId, setGroupId] = useState<string | null>(null);
-  const toList = () => setView({ name: 'list' });
+  const back = () => setOpened(null);
+  const open = (id: string) => setOpened({ name: 'detail', id });
 
   // One screen at a time: a screen that isn't showing holds no data.
-  switch (view.name) {
-    case 'list':
-      return (
-        <GroupMeetups api={api} groupId={groupId} onGroup={setGroupId}
-          onOpen={(id) => setView({ name: 'detail', id })}
-          onCreate={(group) => setView({ name: 'create', group })}
-          onSignOut={manager.signOut} />
-      );
-    case 'create':
-      return (
-        <CreateMeetup api={api} group={view.group} onCancel={toList}
-          onDone={(id) => setView({ name: 'detail', id })} />
-      );
-    case 'detail':
-      return <MeetupDetail session={session} api={api} id={view.id} onBack={toList} />;
-  }
+  if (opened?.name === 'create') return <CreateMeetup api={api} group={opened.group} onCancel={back} onDone={open} />;
+  if (opened?.name === 'detail') return <MeetupDetail session={session} api={api} id={opened.id} onBack={back} />;
+  return (
+    <View style={styles.screen}>
+      {tab === 'home' && (
+        <Home api={api} userId={session.userId} onOpen={open} onBrowse={() => setTab('meetups')} />
+      )}
+      {tab === 'meetups' && (
+        <GroupMeetups api={api} groupId={groupId} onGroup={setGroupId} onOpen={open}
+          onCreate={(group) => setOpened({ name: 'create', group })} />
+      )}
+      {tab === 'profile' && (
+        <Profile api={api} onSignOut={manager.signOut}
+          onGroup={(group) => { setGroupId(group.id); setTab('meetups'); }} />
+      )}
+      <TabBar selected={tab} onSelect={setTab} />
+    </View>
+  );
 }

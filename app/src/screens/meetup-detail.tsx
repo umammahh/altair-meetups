@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import type { Api } from '../api.ts';
 import { formatStart } from '../format.ts';
+import { StatusPill } from '../meetup-card.tsx';
 import { FullScreenMap, LocationText, MapPreview } from '../meetup-map.tsx';
 import { MeetupStore } from '../meetup-store.ts';
 import type { Session } from '../session.ts';
@@ -67,9 +68,7 @@ function Content({ store, userId, onBack }: { store: MeetupStore; userId: string
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: space.s }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={store.load} tintColor={color.accent} />}>
         <View style={{ gap: space.s }}>
-          {cancelled ? <Pill tone="danger" icon="close-circle" label="Cancelled" />
-            : started ? <Pill tone="neutral" icon="time" label="Started" />
-            : <Pill icon="paw" label="Upcoming" />}
+          <StatusPill meetup={meetup} />
           <Text accessibilityRole="header" style={font.title}>{meetup.title}</Text>
         </View>
         {!!notice && <Notice message={notice} />}

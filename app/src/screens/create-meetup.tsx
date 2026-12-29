@@ -5,7 +5,8 @@ import { ScrollView, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { type Api, ApiError, messageOf } from '../api.ts';
 import { SessionEnded } from '../session.ts';
-import { Button, Field, Header, styles } from '../ui.tsx';
+import { color, font, space } from '../theme.ts';
+import { Button, Card, Field, FieldError, Header, IconButton, Notice, Row, styles } from '../ui.tsx';
 
 // The seed data's fictional town. A real app would open on the group's area,
 // never on the member's home.
@@ -31,6 +32,11 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
   const [error, setError] = useState<ApiError | null>(null);
 
   const fieldError = (path: string) => error?.fields.find((f) => f.path === path)?.message;
+  // A corrected field stops showing its old error straight away.
+  const edited = (...paths: string[]) => setError((e) => {
+    const left = e?.fields.filter((f) => !paths.includes(f.path)) ?? [];
+    return e && left.length > 0 ? new ApiError(e.code, e.message, left) : null;
+  });
   const point = { latitude: toNumber(lat) ?? NaN, longitude: toNumber(lng) ?? NaN };
   const pointIsValid = Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
 
@@ -53,48 +59,69 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets>
-      <Header title="New meetup" left={<Button kind="plain" title="Back" onPress={onCancel} disabled={busy} />} />
-      <Text style={styles.muted}>For {group.name}</Text>
+    <View style={styles.screen}>
+      <Header title="New meetup"
+        left={<IconButton icon="chevron-back" label="Back" onPress={() => { if (!busy) onCancel(); }} />} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: space.s }]} keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets>
+        <Card>
+          <Row icon="people">
+            <Text style={font.small}>For your walking group</Text>
+            <Text style={font.strong}>{group.name}</Text>
+          </Row>
+        </Card>
 
-      <Field label="Title" value={title} onChangeText={setTitle} error={fieldError('title')} />
-      <Text style={styles.muted}>
-        Everyone in the group sees the title, so don't put the meeting place in it. The place is only
-        shown to people who RSVP.
-      </Text>
+        <Card>
+          <Field label="Title" icon="paw-outline" value={title} onChangeText={(text) => { setTitle(text); edited('title'); }} error={fieldError('title')}
+            hint="Everyone in the group sees the title, so don't put the meeting place in it." />
+          <View style={{ gap: space.xs }}>
+            <Text style={font.label}>Date and time</Text>
+            <View style={{ alignItems: 'flex-start' }}>
+              <DateTimePicker mode="datetime" value={startsAt} accentColor={color.accent}
+                onChange={(_, date) => { if (date) { setStartsAt(date); edited('startsAt'); } }} />
+            </View>
+            <FieldError message={fieldError('startsAt')} />
+          </View>
+        </Card>
 
-      <View style={{ gap: 4, alignItems: 'flex-start' }}>
-        <Text style={styles.label}>Start time</Text>
-        <DateTimePicker mode="datetime" value={startsAt}
-          onChange={(_, date) => { if (date) setStartsAt(date); }} />
-        {!!fieldError('startsAt') && <Text style={styles.error}>{fieldError('startsAt')}</Text>}
-      </View>
+        <Card>
+          <View style={{ gap: space.xs }}>
+            <Text accessibilityRole="header" style={font.heading}>Meeting point</Text>
+            <Text style={font.small}>
+              Pick a public place. Only you and people who RSVP see the exact spot and its name. The rest of the
+              group sees the general area.
+            </Text>
+          </View>
+          <Field label="Place name" icon="location-outline" value={placeName} onChangeText={(text) => { setPlaceName(text); edited('meetingPoint.placeName'); }}
+            placeholder="North gate, Linden Park" error={fieldError('meetingPoint.placeName')} />
+          <Text style={font.label}>Tap the map to drop the pin, or type coordinates</Text>
+          <MapView style={styles.map} initialRegion={TOWN}
+            onPress={(e) => {
+              const { latitude, longitude } = e.nativeEvent.coordinate;
+              setLat(latitude.toFixed(6));
+              setLng(longitude.toFixed(6));
+              edited('meetingPoint.lat', 'meetingPoint.lng');
+            }}>
+            {pointIsValid && <Marker coordinate={point} pinColor={color.accent} />}
+          </MapView>
+          <View style={{ flexDirection: 'row', gap: space.m }}>
+            <View style={{ flex: 1 }}>
+              <Field label="Latitude" value={lat} onChangeText={(text) => { setLat(text); edited('meetingPoint.lat'); }} keyboardType="numbers-and-punctuation"
+                error={fieldError('meetingPoint.lat')} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field label="Longitude" value={lng} onChangeText={(text) => { setLng(text); edited('meetingPoint.lng'); }} keyboardType="numbers-and-punctuation"
+                error={fieldError('meetingPoint.lng')} />
+            </View>
+          </View>
+        </Card>
 
-      <Field label="Place name" value={placeName} onChangeText={setPlaceName}
-        placeholder="North gate, Linden Park" error={fieldError('meetingPoint.placeName')} />
-
-      <Text style={styles.label}>Meeting point: tap the map, or type coordinates</Text>
-      <MapView style={styles.map} initialRegion={TOWN}
-        onPress={(e) => {
-          const { latitude, longitude } = e.nativeEvent.coordinate;
-          setLat(latitude.toFixed(6));
-          setLng(longitude.toFixed(6));
-        }}>
-        {pointIsValid && <Marker coordinate={point} />}
-      </MapView>
-      <Field label="Latitude" value={lat} onChangeText={setLat} keyboardType="numbers-and-punctuation"
-        error={fieldError('meetingPoint.lat')} />
-      <Field label="Longitude" value={lng} onChangeText={setLng} keyboardType="numbers-and-punctuation"
-        error={fieldError('meetingPoint.lng')} />
-
-      {error && (
-        <Text accessibilityLiveRegion="polite" style={styles.notice}>
-          {error.message}
-          {error.code === 'unreachable' && ' It may still have been created, so check the list first.'}
-        </Text>
-      )}
-      <Button title={busy ? 'Creating...' : 'Create meetup'} onPress={submit} disabled={busy} />
-    </ScrollView>
+        {error && (
+          <Notice message={error.code === 'unreachable'
+            ? `${error.message} It may still have been created, so check the list first.` : error.message} />
+        )}
+        <Button icon="add" title={busy ? 'Creating' : 'Create meetup'} onPress={submit} busy={busy} />
+      </ScrollView>
+    </View>
   );
 }
