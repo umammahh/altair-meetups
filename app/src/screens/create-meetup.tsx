@@ -1,22 +1,20 @@
 import type { Group } from '@altair/contract';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { useRef, useState } from 'react';
+import { Keyboard, ScrollView, Text, View } from 'react-native';
+import MapView, { type LatLng, Marker } from 'react-native-maps';
 import { type Api, ApiError, messageOf } from '../api.ts';
+import { regionFor } from '../map-region.ts';
+import { PointPicker } from '../point-picker.tsx';
 import { SessionEnded } from '../session.ts';
+import { tomorrow } from '../start-time.ts';
+import { StartFields } from '../start-fields.tsx';
 import { color, font, space } from '../theme.ts';
-import { Button, Card, Field, FieldError, Header, IconButton, Notice, Row, styles } from '../ui.tsx';
+import { Button, Card, Field, Header, IconButton, Notice, Row, styles } from '../ui.tsx';
 
 // The seed data's fictional town. A real app would open on the group's area,
 // never on the member's home.
 const TOWN = { latitude: 40, longitude: -100, latitudeDelta: 0.05, longitudeDelta: 0.05 };
 
-const tomorrow = () => {
-  const date = new Date(Date.now() + 24 * 3_600_000);
-  date.setMinutes(0, 0, 0);
-  return date;
-};
 // Blank isn't zero: let the shared schema say a number is needed.
 const toNumber = (text: string) => (text.trim() === '' ? undefined : Number(text.replace(',', '.')));
 
@@ -24,12 +22,14 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
   api: Api; group: Group; onDone: (meetupId: string) => void; onCancel: () => void;
 }) {
   const [title, setTitle] = useState('');
-  const [startsAt, setStartsAt] = useState(tomorrow);
+  const [startsAt, setStartsAt] = useState(() => tomorrow());
   const [placeName, setPlaceName] = useState('');
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const map = useRef<MapView>(null);
 
   const fieldError = (path: string) => error?.fields.find((f) => f.path === path)?.message;
   // A corrected field stops showing its old error straight away.
@@ -39,6 +39,12 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
   });
   const point = { latitude: toNumber(lat) ?? NaN, longitude: toNumber(lng) ?? NaN };
   const pointIsValid = Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
+
+  const setPoint = ({ latitude, longitude }: LatLng) => {
+    setLat(latitude.toFixed(6));
+    setLng(longitude.toFixed(6));
+    edited('meetingPoint.lat', 'meetingPoint.lng');
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -74,14 +80,8 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
         <Card>
           <Field label="Title" icon="paw-outline" value={title} onChangeText={(text) => { setTitle(text); edited('title'); }} error={fieldError('title')}
             hint="Everyone in the group sees the title, so don't put the meeting place in it." />
-          <View style={{ gap: space.xs }}>
-            <Text style={font.label}>Date and time</Text>
-            <View style={{ alignItems: 'flex-start' }}>
-              <DateTimePicker mode="datetime" value={startsAt} accentColor={color.accent}
-                onChange={(_, date) => { if (date) { setStartsAt(date); edited('startsAt'); } }} />
-            </View>
-            <FieldError message={fieldError('startsAt')} />
-          </View>
+          <StartFields value={startsAt} error={fieldError('startsAt')}
+            onChange={(date) => { setStartsAt(date); edited('startsAt'); }} />
         </Card>
 
         <Card>
@@ -95,15 +95,17 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
           <Field label="Place name" icon="location-outline" value={placeName} onChangeText={(text) => { setPlaceName(text); edited('meetingPoint.placeName'); }}
             placeholder="North gate, Linden Park" error={fieldError('meetingPoint.placeName')} />
           <Text style={font.label}>Tap the map to drop the pin, or type coordinates</Text>
-          <MapView style={styles.map} initialRegion={TOWN}
-            onPress={(e) => {
-              const { latitude, longitude } = e.nativeEvent.coordinate;
-              setLat(latitude.toFixed(6));
-              setLng(longitude.toFixed(6));
-              edited('meetingPoint.lat', 'meetingPoint.lng');
-            }}>
-            {pointIsValid && <Marker coordinate={point} pinColor={color.accent} />}
-          </MapView>
+          <View>
+            <MapView ref={map} style={styles.map} initialRegion={TOWN}
+              onPress={(e) => setPoint(e.nativeEvent.coordinate)}
+              onPoiClick={(e) => setPoint(e.nativeEvent.coordinate)}>
+              {pointIsValid && <Marker coordinate={point} pinColor={color.accent} />}
+            </MapView>
+            <View style={{ position: 'absolute', top: space.s, right: space.s }}>
+              <IconButton floating icon="expand" label="Open the map full screen"
+                onPress={() => { Keyboard.dismiss(); setMapOpen(true); }} />
+            </View>
+          </View>
           <View style={{ flexDirection: 'row', gap: space.m }}>
             <View style={{ flex: 1 }}>
               <Field label="Latitude" value={lat} onChangeText={(text) => { setLat(text); edited('meetingPoint.lat'); }} keyboardType="numbers-and-punctuation"
@@ -122,6 +124,15 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
         )}
         <Button icon="add" title={busy ? 'Creating' : 'Create meetup'} onPress={submit} busy={busy} />
       </ScrollView>
+      {mapOpen && (
+        <PointPicker point={pointIsValid ? point : null} region={pointIsValid ? regionFor(point) : TOWN}
+          onClose={() => setMapOpen(false)}
+          onDone={(picked) => {
+            setMapOpen(false);
+            setPoint(picked);
+            map.current?.animateToRegion(regionFor(picked), 0);
+          }} />
+      )}
     </View>
   );
 }
