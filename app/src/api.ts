@@ -16,6 +16,9 @@ export class ApiError extends Error {
     this.fields = fields;
   }
 }
+export const messageOf = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
+
 const unreachable = () =>
   new ApiError('unreachable', 'Can\'t reach the server. Check your connection and try again.');
 // PostgREST gives a code when it answered; no code means nothing got through.

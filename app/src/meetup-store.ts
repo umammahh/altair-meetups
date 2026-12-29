@@ -1,14 +1,11 @@
 import type { MeetupDetail } from '@altair/contract';
-import { type Api, ApiError } from './api.ts';
+import { type Api, messageOf } from './api.ts';
 import type { Session } from './session.ts';
 
 export type MeetupState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; meetup: MeetupDetail; busy: boolean; notice: string | null };
-
-const messageOf = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
 
 /**
  * The only place the app keeps a meetup's detail, and so the only place it
