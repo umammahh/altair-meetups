@@ -54,6 +54,15 @@ function Content({ store, userId, onBack }: { store: MeetupStore; userId: string
   // Only decides which buttons to show; the server decides who may do what.
   const isCreator = meetup.createdBy === userId;
 
+  const confirmWithdraw = () =>
+    Alert.alert('Withdraw your RSVP?', [
+      'You\'ll be taken off the Going list.',
+      !isCreator && 'You\'ll no longer see the exact meeting spot.',
+      closed ? 'You can\'t RSVP to this meetup again.' : 'You can RSVP again until it starts.',
+    ].filter(Boolean).join(' '), [
+      { text: 'Keep my RSVP', style: 'cancel' },
+      { text: 'Withdraw', style: 'destructive', onPress: () => void store.withdraw() },
+    ]);
   const confirmCancel = () =>
     Alert.alert('Cancel this meetup?', 'Everyone will see it as cancelled. This can\'t be undone.', [
       { text: 'Keep it', style: 'cancel' },
@@ -103,7 +112,7 @@ function Content({ store, userId, onBack }: { store: MeetupStore; userId: string
       {(going || !closed) && (
         <View style={{ padding: space.l, paddingBottom: space.s, borderTopWidth: 1, borderColor: color.border }}>
           {going
-            ? <Button kind="secondary" title="Withdraw my RSVP" onPress={store.withdraw} busy={busy} />
+            ? <Button kind="secondary" title="Withdraw my RSVP" onPress={confirmWithdraw} busy={busy} />
             : <Button icon="paw" title="RSVP" onPress={store.rsvp} busy={busy} />}
         </View>
       )}
