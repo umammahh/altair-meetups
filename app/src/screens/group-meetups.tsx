@@ -13,7 +13,7 @@ export function GroupMeetups({ api, userId, groupId, onGroup, onOpen, onCreate }
   userId: string;
   groupId: string | null;
   onGroup: (id: string) => void;
-  onOpen: (meetupId: string) => void;
+  onOpen: (meetupId: string, group: Group) => void;
   onCreate: (group: Group) => void;
 }) {
   const { state, reload } = useLoad(api.myGroups, [api]);
@@ -38,7 +38,7 @@ export function GroupMeetups({ api, userId, groupId, onGroup, onOpen, onCreate }
             <GroupSwitcher groups={groups} group={group} onGroup={onGroup} />
           </View>
           {/* A new key per group, so one group's list never shows under another. */}
-          <MeetupList key={group.id} api={api} userId={userId} groupId={group.id} onOpen={onOpen} />
+          <MeetupList key={group.id} api={api} userId={userId} groupId={group.id} onOpen={(id) => onOpen(id, group)} />
         </>
       )}
     </View>

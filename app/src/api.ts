@@ -1,5 +1,5 @@
 import {
-  type CreateMeetupRequest, createMeetupRequest, endpoints, type ErrorResponse, errorResponse,
+  createMeetupRequest, editMeetupRequest, endpoints, type ErrorResponse, errorResponse,
   GROUP_MEETUPS_SELECT, ME_SELECT, MEETUP_DETAIL_SELECT, type MeetupDetail, meetupDetail, MY_GROUPS_SELECT,
   parseGroupMeetups, parseMe, parseMeetupDetail, parseMyGroups,
 } from '@altair/contract';
@@ -30,6 +30,16 @@ const readFailure = (code: string | undefined) => {
 };
 const notFound = () => new ApiError('not_found', 'This meetup isn\'t available.');
 
+type Checked<T> =
+  | { success: true; data: T }
+  | { success: false; error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] } };
+/** The server's own checks, run here first so mistakes show without a request. */
+function check<T>(parsed: Checked<T>): T {
+  if (parsed.success) return parsed.data;
+  throw new ApiError('invalid_input', 'Some details need fixing',
+    parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })));
+}
+
 /**
  * Reads go to Supabase under row-level security; writes go to the server.
  * No silent retries: the screens show an error and a "Try again" button.
@@ -44,7 +54,7 @@ export function createApi(session: Session) {
       return parse(data);
     })());
 
-  const write = (method: string, path: string, body?: CreateMeetupRequest) =>
+  const write = (method: string, path: string, body?: object) =>
     session.guard((async (): Promise<MeetupDetail> => {
       const token = (await client.auth.getSession()).data.session?.access_token;
       let ok: boolean;
@@ -90,14 +100,10 @@ export function createApi(session: Session) {
         if (row === null) throw notFound();
         return parseMeetupDetail(row);
       }),
-    create: async (input: unknown) => {
-      const parsed = createMeetupRequest.safeParse(input);
-      if (!parsed.success) {
-        throw new ApiError('invalid_input', 'Some details need fixing',
-          parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
-      }
-      return write(endpoints.createMeetup.method, endpoints.createMeetup.path(), parsed.data);
-    },
+    create: async (input: unknown) =>
+      write(endpoints.createMeetup.method, endpoints.createMeetup.path(), check(createMeetupRequest.safeParse(input))),
+    edit: async (id: string, input: unknown) =>
+      write(endpoints.editMeetup.method, endpoints.editMeetup.path(id), check(editMeetupRequest.safeParse(input))),
     cancel: (id: string) => write(endpoints.cancelMeetup.method, endpoints.cancelMeetup.path(id)),
     rsvp: (id: string) => write(endpoints.rsvp.method, endpoints.rsvp.path(id)),
     withdraw: (id: string) => write(endpoints.withdraw.method, endpoints.withdraw.path(id)),

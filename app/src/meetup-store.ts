@@ -8,8 +8,8 @@ export type MeetupState =
   | { status: 'ready'; meetup: MeetupDetail; busy: boolean; notice: string | null };
 
 /**
- * The only place the app keeps a meetup's detail, and so the only place it
- * keeps an exact spot. It holds one server reply at a time and replaces it
+ * Where the app keeps a meetup's detail, and so an exact spot. The only other
+ * place is the edit form, while the meetup's creator has it open. It holds one server reply at a time and replaces it
  * whole; there is no cache and no previous copy.
  *
  * `#latest` numbers each request. An answer is used only if nothing newer has

@@ -1,13 +1,13 @@
-import type { Group } from '@altair/contract';
+import type { Group, MeetupDetail as Meetup } from '@altair/contract';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppState, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { createApi } from './src/api.ts';
 import { config } from './src/config.ts';
-import { CreateMeetup } from './src/screens/create-meetup.tsx';
 import { GroupMeetups } from './src/screens/group-meetups.tsx';
 import { MeetupDetail } from './src/screens/meetup-detail.tsx';
+import { MeetupForm } from './src/screens/meetup-form.tsx';
 import { Profile } from './src/screens/profile.tsx';
 import { SignIn } from './src/screens/sign-in.tsx';
 import { secureTokens } from './src/secure-tokens.ts';
@@ -50,7 +50,10 @@ export default function App() {
 }
 
 /** Opened on top of a tab. Going back returns to that tab. */
-type Opened = { name: 'create'; group: Group } | { name: 'detail'; id: string };
+type Opened =
+  | { name: 'create'; group: Group }
+  | { name: 'detail'; group: Group; id: string }
+  | { name: 'edit'; group: Group; meetup: Meetup };
 
 /** Keyed by session, so signing in as someone else starts from nothing. */
 function SignedIn({ session }: { session: Session }) {
@@ -59,11 +62,26 @@ function SignedIn({ session }: { session: Session }) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [groupId, setGroupId] = useState<string | null>(null);
   const back = () => setOpened(null);
-  const open = (id: string) => setOpened({ name: 'detail', id });
+  const open = (id: string, group: Group) => setOpened({ name: 'detail', id, group });
 
   // One screen at a time: a screen that isn't showing holds no data.
-  if (opened?.name === 'create') return <CreateMeetup api={api} group={opened.group} onCancel={back} onDone={open} />;
-  if (opened?.name === 'detail') return <MeetupDetail session={session} api={api} id={opened.id} onBack={back} />;
+  if (opened?.name === 'create') {
+    return <MeetupForm api={api} group={opened.group} onCancel={back} onDone={(id) => open(id, opened.group)} />;
+  }
+  if (opened?.name === 'edit') {
+    // Back to the detail screen either way; it asks the server again.
+    const { group, meetup } = opened;
+    return (
+      <MeetupForm api={api} group={group} meetup={meetup}
+        onCancel={() => open(meetup.id, group)} onDone={(id) => open(id, group)} />
+    );
+  }
+  if (opened?.name === 'detail') {
+    return (
+      <MeetupDetail session={session} api={api} id={opened.id} onBack={back}
+        onEdit={(meetup) => setOpened({ name: 'edit', group: opened.group, meetup })} />
+    );
+  }
   return (
     <View style={styles.screen}>
       {tab === 'meetups' && (

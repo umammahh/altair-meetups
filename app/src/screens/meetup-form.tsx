@@ -1,8 +1,9 @@
-import type { Group } from '@altair/contract';
+import type { Group, MeetupDetail } from '@altair/contract';
 import { useRef, useState } from 'react';
 import { Keyboard, ScrollView, Text, View } from 'react-native';
 import MapView, { type LatLng, Marker } from 'react-native-maps';
 import { type Api, ApiError, messageOf } from '../api.ts';
+import { changesTo } from '../meetup-changes.ts';
 import { regionFor } from '../map-region.ts';
 import { nameAfterSearch } from '../place-search.ts';
 import { PlaceSearch, SearchCredit } from '../place-search-box.tsx';
@@ -20,14 +21,19 @@ const TOWN = { latitude: 40, longitude: -100, latitudeDelta: 0.05, longitudeDelt
 // Blank isn't zero: let the shared schema say a number is needed.
 const toNumber = (text: string) => (text.trim() === '' ? undefined : Number(text.replace(',', '.')));
 
-export function CreateMeetup({ api, group, onDone, onCancel }: {
-  api: Api; group: Group; onDone: (meetupId: string) => void; onCancel: () => void;
+/**
+ * Creates a meetup, or edits the one it is given. Only its creator can open it
+ * for editing, and they may always see the exact spot. Closing it forgets that.
+ */
+export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
+  api: Api; group: Group; meetup?: MeetupDetail; onDone: (meetupId: string) => void; onCancel: () => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [startsAt, setStartsAt] = useState(() => tomorrow());
-  const [placeName, setPlaceName] = useState('');
-  const [lat, setLat] = useState('');
-  const [lng, setLng] = useState('');
+  const spot = meetup?.location.kind === 'exact' ? meetup.location : null;
+  const [title, setTitle] = useState(meetup?.title ?? '');
+  const [startsAt, setStartsAt] = useState(() => (meetup ? new Date(meetup.startsAt) : tomorrow()));
+  const [placeName, setPlaceName] = useState(spot?.placeName ?? '');
+  const [lat, setLat] = useState(spot ? String(spot.lat) : '');
+  const [lng, setLng] = useState(spot ? String(spot.lng) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -58,16 +64,16 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
   };
 
   const submit = async () => {
+    const draft = { title, startsAt, meetingPoint: { placeName, lat: toNumber(lat), lng: toNumber(lng) } };
+    const changes = meetup && changesTo(meetup, draft);
+    if (meetup && !changes) return onDone(meetup.id); // nothing to save
     setBusy(true);
     setError(null);
     try {
-      const meetup = await api.create({
-        groupId: group.id,
-        title,
-        startsAt: startsAt.toISOString(),
-        meetingPoint: { placeName, lat: toNumber(lat), lng: toNumber(lng) },
-      });
-      onDone(meetup.id);
+      const saved = meetup
+        ? await api.edit(meetup.id, changes)
+        : await api.create({ groupId: group.id, ...draft, startsAt: startsAt.toISOString() });
+      onDone(saved.id);
     } catch (e) {
       if (e instanceof SessionEnded) return;
       setBusy(false);
@@ -77,7 +83,7 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
 
   return (
     <View style={styles.screen}>
-      <Header title="New meetup"
+      <Header title={meetup ? 'Edit meetup' : 'New meetup'}
         left={<IconButton icon="chevron-back" label="Back" onPress={() => { if (!busy) onCancel(); }} />} />
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: space.s }]} keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets>
@@ -112,7 +118,7 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
             }} />
           </View>
           <View>
-            <MapView ref={map} style={styles.map} initialRegion={TOWN}
+            <MapView ref={map} style={styles.map} initialRegion={spot ? regionFor(spot) : TOWN}
               onPress={(e) => setPoint(e.nativeEvent.coordinate)}
               onPoiClick={(e) => setPoint(e.nativeEvent.coordinate)}>
               {pointIsValid && <Marker coordinate={point} pinColor={color.accent} />}
@@ -139,9 +145,12 @@ export function CreateMeetup({ api, group, onDone, onCancel }: {
 
         {error && (
           <Notice message={error.code === 'unreachable'
-            ? `${error.message} It may still have been created, so check the list first.` : error.message} />
+            ? `${error.message} ${meetup ? 'Your changes may still have been saved, so check the meetup first.'
+              : 'It may still have been created, so check the list first.'}` : error.message} />
         )}
-        <Button icon="add" title={busy ? 'Creating' : 'Create meetup'} onPress={submit} busy={busy} />
+        {meetup
+          ? <Button icon="checkmark" title={busy ? 'Saving' : 'Save changes'} onPress={submit} busy={busy} />
+          : <Button icon="add" title={busy ? 'Creating' : 'Create meetup'} onPress={submit} busy={busy} />}
       </ScrollView>
       {mapOpen && (
         <PointPicker point={pointIsValid ? point : null} region={pointIsValid ? regionFor(point) : TOWN}

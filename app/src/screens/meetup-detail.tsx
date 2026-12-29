@@ -1,3 +1,4 @@
+import type { MeetupDetail as Meetup } from '@altair/contract';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import type { Api } from '../api.ts';
@@ -11,8 +12,8 @@ import {
   Avatar, Button, Card, EmptyState, Header, IconButton, Loading, Notice, Pill, Problem, Row, styles,
 } from '../ui.tsx';
 
-export function MeetupDetail({ session, api, id, onBack }: {
-  session: Session; api: Api; id: string; onBack: () => void;
+export function MeetupDetail({ session, api, id, onBack, onEdit }: {
+  session: Session; api: Api; id: string; onBack: () => void; onEdit: (meetup: Meetup) => void;
 }) {
   const [store, setStore] = useState<MeetupStore | null>(null);
   useEffect(() => {
@@ -24,12 +25,14 @@ export function MeetupDetail({ session, api, id, onBack }: {
 
   return (
     <View style={styles.screen}>
-      {store ? <Content store={store} userId={session.userId} onBack={onBack} /> : <Loading />}
+      {store ? <Content store={store} userId={session.userId} onBack={onBack} onEdit={onEdit} /> : <Loading />}
     </View>
   );
 }
 
-function Content({ store, userId, onBack }: { store: MeetupStore; userId: string; onBack: () => void }) {
+function Content({ store, userId, onBack, onEdit }: {
+  store: MeetupStore; userId: string; onBack: () => void; onEdit: (meetup: Meetup) => void;
+}) {
   const state = useSyncExternalStore(store.subscribe, store.state);
   const [mapOpen, setMapOpen] = useState(false);
   const back = <IconButton icon="chevron-back" label="Back" onPress={onBack} />;
@@ -71,7 +74,10 @@ function Content({ store, userId, onBack }: { store: MeetupStore; userId: string
 
   return (
     <>
-      <Header title={meetup.title} left={back} />
+      <Header title={meetup.title} left={back}
+        right={isCreator && !closed && (
+          <IconButton icon="create-outline" label="Edit meetup" onPress={() => { if (!busy) onEdit(meetup); }} />
+        )} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: space.s }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={store.load} tintColor={color.accent} />}>
         <StatusPill meetup={meetup} />
