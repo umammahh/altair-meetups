@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { latestStart } from '@altair/contract';
 import { formatDate, formatTime } from '../app/src/format.ts';
-import { nameAfterSearch, searchPlace } from '../app/src/place-search.ts';
+import { searchPlace } from '../app/src/place-search.ts';
 import { startOfDay, startProblem, tomorrow, withDate, withTime } from '../app/src/start-time.ts';
 
 const now = new Date(2026, 11, 30, 15, 20);
@@ -74,15 +74,6 @@ test('search: pins the place, the right way round, centred and zoomed to fit it'
   })).fetch);
   assert.equal(house!.name, '10 High Street');
   assert.equal(house!.label, '10 High Street, London');
-});
-
-test('search: fills an empty place name, and never overwrites one the person wrote', () => {
-  assert.equal(nameAfterSearch('', null, 'Central Park'), 'Central Park');
-  assert.equal(nameAfterSearch('  ', null, 'Central Park'), 'Central Park');
-  assert.equal(nameAfterSearch('By the fountain', null, 'Central Park'), 'By the fountain');
-  // A second search replaces the first one's name, so it can't name the wrong place.
-  assert.equal(nameAfterSearch('Central Park', 'Central Park', 'Hyde Park'), 'Hyde Park');
-  assert.equal(nameAfterSearch('Central Park, east side', 'Central Park', 'Hyde Park'), 'Central Park, east side');
 });
 
 test('search: nothing found is not the same as a failed search', async () => {

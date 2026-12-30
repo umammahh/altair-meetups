@@ -60,10 +60,3 @@ function readPlace(json: any): Place | null {
   }
   return { name: String(p.name || street || p.city || ''), label: label || 'a place', point, region };
 }
-
-/**
- * The place name after a search: fills an empty field, or replaces a name an
- * earlier search filled in. A name the person typed or edited is left alone.
- */
-export const nameAfterSearch = (current: string, filledBySearch: string | null, found: string) =>
-  current.trim() === '' || current === filledBySearch ? found : current;

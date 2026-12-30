@@ -5,7 +5,7 @@ import MapView, { type LatLng, Marker } from 'react-native-maps';
 import { type Api, ApiError, messageOf } from '../api.ts';
 import { changesTo } from '../meetup-changes.ts';
 import { regionFor } from '../map-region.ts';
-import { nameAfterSearch } from '../place-search.ts';
+import { searchedFor, shouldCheckName, startName, tappedMap, typeName } from '../place-name.ts';
 import { PlaceSearch, SearchCredit } from '../place-search-box.tsx';
 import { PointPicker } from '../point-picker.tsx';
 import { SessionEnded } from '../session.ts';
@@ -31,14 +31,13 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
   const spot = meetup?.location.kind === 'exact' ? meetup.location : null;
   const [title, setTitle] = useState(meetup?.title ?? '');
   const [startsAt, setStartsAt] = useState(() => (meetup ? new Date(meetup.startsAt) : tomorrow()));
-  const [placeName, setPlaceName] = useState(spot?.placeName ?? '');
+  const [place, setPlace] = useState(() => startName(spot?.placeName ?? null));
   const [lat, setLat] = useState(spot ? String(spot.lat) : '');
   const [lng, setLng] = useState(spot ? String(spot.lng) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const map = useRef<MapView>(null);
-  const filledName = useRef<string | null>(null);
 
   const fieldError = (path: string) => error?.fields.find((f) => f.path === path)?.message;
   // A corrected field stops showing its old error straight away.
@@ -56,15 +55,18 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
   };
 
   const fillName = (found: string) => {
-    const name = nameAfterSearch(placeName, filledName.current, found);
-    if (name === placeName) return;
-    filledName.current = name;
-    setPlaceName(name);
-    edited('meetingPoint.placeName');
+    const next = searchedFor(place, found);
+    setPlace(next);
+    if (next.name !== place.name) edited('meetingPoint.placeName');
+  };
+
+  const tapMap = (coordinate: LatLng) => {
+    setPoint(coordinate);
+    setPlace(tappedMap);
   };
 
   const submit = async () => {
-    const draft = { title, startsAt, meetingPoint: { placeName, lat: toNumber(lat), lng: toNumber(lng) } };
+    const draft = { title, startsAt, meetingPoint: { placeName: place.name, lat: toNumber(lat), lng: toNumber(lng) } };
     const changes = meetup && changesTo(meetup, draft);
     if (meetup && !changes) return onDone(meetup.id); // nothing to save
     setBusy(true);
@@ -111,16 +113,16 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
           </View>
           <View style={{ gap: space.xs }}>
             <Text style={font.label}>Search, or tap the map to drop the pin</Text>
-            <PlaceSearch onFound={(place) => {
-              map.current?.animateToRegion(place.region, 600);
-              setPoint(place.point);
-              fillName(place.name);
+            <PlaceSearch onFound={(found) => {
+              map.current?.animateToRegion(found.region, 600);
+              setPoint(found.point);
+              fillName(found.name);
             }} />
           </View>
           <View>
             <MapView ref={map} style={styles.map} initialRegion={spot ? regionFor(spot) : TOWN}
-              onPress={(e) => setPoint(e.nativeEvent.coordinate)}
-              onPoiClick={(e) => setPoint(e.nativeEvent.coordinate)}>
+              onPress={(e) => tapMap(e.nativeEvent.coordinate)}
+              onPoiClick={(e) => tapMap(e.nativeEvent.coordinate)}>
               {pointIsValid && <Marker coordinate={point} pinColor={color.accent} />}
             </MapView>
             <View style={{ position: 'absolute', top: space.s, right: space.s }}>
@@ -129,8 +131,9 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
             </View>
           </View>
           <SearchCredit />
-          <Field label="Place name" icon="location-outline" value={placeName} onChangeText={(text) => { setPlaceName(text); edited('meetingPoint.placeName'); }}
-            placeholder="North gate, Linden Park" error={fieldError('meetingPoint.placeName')} />
+          <Field label="Place name" icon="location-outline" value={place.name} onChangeText={(text) => { setPlace((p) => typeName(p, text)); edited('meetingPoint.placeName'); }}
+            placeholder="North gate, Linden Park" error={fieldError('meetingPoint.placeName')}
+            {...(shouldCheckName(place) && { hint: 'You moved the pin. Check this name still matches.' })} />
           <View style={{ flexDirection: 'row', gap: space.m }}>
             <View style={{ flex: 1 }}>
               <Field label="Latitude" value={lat} onChangeText={(text) => { setLat(text); edited('meetingPoint.lat'); }} keyboardType="numbers-and-punctuation"
@@ -155,10 +158,11 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
       {mapOpen && (
         <PointPicker point={pointIsValid ? point : null} region={pointIsValid ? regionFor(point) : TOWN}
           onClose={() => setMapOpen(false)}
-          onDone={(picked, foundName) => {
+          onDone={(picked, foundName, tapped) => {
             setMapOpen(false);
             setPoint(picked);
-            if (foundName) fillName(foundName);
+            if (foundName !== null) fillName(foundName);
+            if (tapped) setPlace(tappedMap);
             map.current?.animateToRegion(regionFor(picked), 0);
           }} />
       )}
