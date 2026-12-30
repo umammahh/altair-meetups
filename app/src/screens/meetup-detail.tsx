@@ -50,15 +50,14 @@ function Content({ store, userId, onBack, onEdit }: {
   }
 
   const { meetup, busy, notice } = state;
-  const { location, attendees } = meetup;
-  const { closed, going, isCreator, canEdit, canCancel } = viewOf(meetup, userId);
+  const { location } = meetup;
+  const { closed, going, isCreator, canEdit, canCancel, canRsvp, people, rsvps } = viewOf(meetup, userId);
 
   const confirmWithdraw = () =>
-    Alert.alert('Withdraw your RSVP?', [
-      'You\'ll be taken off the Going list.',
-      !isCreator && 'You\'ll no longer see the exact meeting spot.',
-      closed ? 'You can\'t RSVP to this meetup again.' : 'You can RSVP again until it starts.',
-    ].filter(Boolean).join(' '), [
+    Alert.alert('Withdraw your RSVP?', isCreator
+      ? 'You\'ll still be shown as the host, but no longer counted as an RSVP. Hosts don\'t need one, so you can\'t add it back.'
+      : `You'll be taken off the Going list. You'll no longer see the exact meeting spot. ${
+        closed ? 'You can\'t RSVP to this meetup again.' : 'You can RSVP again until it starts.'}`, [
       { text: 'Keep my RSVP', style: 'cancel' },
       { text: 'Withdraw', style: 'destructive', onPress: () => void store.withdraw() },
     ]);
@@ -91,26 +90,28 @@ function Content({ store, userId, onBack, onEdit }: {
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text accessibilityRole="header" style={font.heading}>Going</Text>
-            {attendees.length > 0 && (
-              <View accessible accessibilityLabel={`${attendees.length} going`}>
-                <Pill icon="people" label={String(attendees.length)} />
-              </View>
-            )}
+            {rsvps > 0 && <Pill icon="people" label={rsvps === 1 ? '1 RSVP' : `${rsvps} RSVPs`} />}
           </View>
-          {attendees.length === 0 ? (
+          {people.length === 0 ? (
             <EmptyState icon="paw-outline" title="Nobody yet"
               text={closed ? 'Nobody RSVP\'d to this walk.' : 'Be the first to join this walk.'} />
-          ) : attendees.map((a) => (
+          ) : people.map((a) => (
             <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
               <Avatar name={a.displayName} />
               <Text style={[font.body, { flex: 1 }]} numberOfLines={1}>{a.displayName}</Text>
+              {a.isHost && <Pill icon="star" label="Host" />}
               {a.id === userId && <Pill tone="neutral" label="You" />}
             </View>
           ))}
+          {people.length > 0 && rsvps === 0 && (
+            <Text style={font.small}>
+              {closed ? 'Nobody RSVP\'d to this walk.' : canRsvp ? 'No RSVPs yet. Be the first to join.' : 'No RSVPs yet.'}
+            </Text>
+          )}
         </Card>
       </ScrollView>
 
-      {(going || !closed) && (
+      {(going || canRsvp) && (
         <View style={{ padding: space.l, paddingBottom: space.s, borderTopWidth: 1, borderColor: color.border }}>
           {going
             ? <Button kind="secondary" title="Withdraw my RSVP" onPress={confirmWithdraw} busy={busy} />

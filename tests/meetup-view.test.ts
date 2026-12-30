@@ -29,3 +29,38 @@ test('detail: only the creator gets edit and cancel; after the start only cancel
     assert.deepEqual(buttons(sam.id, changes), { canEdit: false, canCancel: false });
   }
 });
+
+const listed = (m: MeetupDetail, userId = sam.id) => {
+  const { people, rsvps } = viewOf(m, userId, now);
+  return { people: people.map((p) => (p.isHost ? `${p.displayName} (host)` : p.displayName)), rsvps };
+};
+
+test('going: the host is first and not counted', () => {
+  assert.deepEqual(listed(meetup()), { people: ['Avery (host)'], rsvps: 0 });
+  const sams = meetup({ createdBy: sam.id, host: sam, attendees: [avery, riley] });
+  for (const viewer of [sam.id, avery.id]) {
+    assert.deepEqual(listed(sams, viewer), { people: ['Sam (host)', 'Avery', 'Riley'], rsvps: 2 });
+  }
+});
+
+test('going: a host who RSVP\'d is listed once, and counted', () => {
+  assert.deepEqual(listed(meetup({ attendees: [avery, riley] })), { people: ['Avery (host)', 'Riley'], rsvps: 2 });
+});
+
+test('going: no host once the creator has left the group', () => {
+  assert.deepEqual(listed(meetup({ host: null })), { people: [], rsvps: 0 });
+  assert.deepEqual(listed(meetup({ host: null, attendees: [riley] })), { people: ['Riley'], rsvps: 1 });
+});
+
+test('RSVP button: never for the creator, who can still withdraw an RSVP they made', () => {
+  const rsvp = (userId: string, changes = {}) => {
+    const { canRsvp, going } = viewOf(meetup(changes), userId, now);
+    return { canRsvp, going };
+  };
+  assert.deepEqual(rsvp(avery.id), { canRsvp: false, going: false });
+  assert.deepEqual(rsvp(avery.id, { attendees: [avery] }), { canRsvp: false, going: true });
+  assert.deepEqual(rsvp(sam.id), { canRsvp: true, going: false });
+  assert.deepEqual(rsvp(sam.id, { host: null }), { canRsvp: true, going: false });
+  assert.deepEqual(rsvp(sam.id, { attendees: [sam] }), { canRsvp: false, going: true });
+  assert.deepEqual(rsvp(sam.id, started), { canRsvp: false, going: false });
+});

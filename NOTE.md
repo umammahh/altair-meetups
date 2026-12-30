@@ -9,7 +9,8 @@ Draft. Filled in as the build goes; finished in Part 3.
 - Someone who leaves a group loses access to its meetups and disappears from their attendee lists. If they rejoin, their old RSVP counts again.
 - The same applies to a creator who leaves: they can't see or cancel the meetup, and nobody else can cancel it in the app. Only the database owner could. A real product would need a group admin or a handover.
 - Withdrawing is allowed after the start as well as after a cancel. Withdrawing returns a member to the approximate area.
-- Creators may RSVP to their own meetup but aren't added automatically.
+- The creator is the meetup's host and doesn't need to RSVP. The detail screen lists them first under Going with a Host label, for everyone in the group, but no RSVP is created: attendees are people who RSVP'd, and only they are counted. The app doesn't offer the creator an RSVP button. The write server would still accept one, because a creator is also a member; they would then be counted, listed once, and able to withdraw.
+- A creator who leaves the group is no longer shown as host, even to members who know them from another group, just as they disappear from the attendee list. The meetup goes on without a host, and they are shown again if they rejoin.
 
 ## Outside services
 
