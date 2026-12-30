@@ -1,6 +1,6 @@
 # Note
 
-Draft. Filled in as the build goes; finished in Part 3.
+Assumptions, outside services and known limits. Run instructions, decisions, pushback and what failed are in the [README](README.md).
 
 ## Assumptions where the spec is silent
 
