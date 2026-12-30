@@ -14,7 +14,7 @@ export const ME_SELECT = 'id, display_name';
 // Ask with mine.user_id set to the signed-in user, so only their own RSVP comes back.
 export const GROUP_MEETUPS_SELECT = `${summaryColumns}, mine:rsvps(user_id)`;
 export const MEETUP_DETAIL_SELECT =
-  `${summaryColumns}, ` +
+  `${summaryColumns}, host_name, ` +
   'area:meetup_areas(center_lat, center_lng, radius_m), ' +
   'point:meetup_points(place_name, lat, lng), ' +
   'rsvps(user:users(id, display_name))';
@@ -37,6 +37,7 @@ const toSummary = (row: z.infer<typeof summaryRow>) => ({
 });
 
 const detailRow = summaryRow.extend({
+  host_name: z.string().nullable(),
   area: z.strictObject({ center_lat: z.number(), center_lng: z.number(), radius_m: z.number() }),
   // null when row-level security withholds the exact point.
   point: z.strictObject({ place_name: z.string(), lat: z.number(), lng: z.number() }).nullable(),
@@ -61,9 +62,10 @@ export function parseMe(input: unknown) {
 }
 
 export function parseMeetupDetail(input: unknown) {
-  const { area, point, rsvps, ...summary } = detailRow.parse(input);
+  const { area, point, rsvps, host_name: hostName, ...summary } = detailRow.parse(input);
   return meetupDetail.parse({
     ...toSummary(summary),
+    host: hostName === null ? null : { id: summary.created_by, displayName: hostName },
     attendees: rsvps
       .map(({ user }) => ({ id: user.id, displayName: user.display_name }))
       .sort((a, b) => a.displayName.localeCompare(b.displayName)),

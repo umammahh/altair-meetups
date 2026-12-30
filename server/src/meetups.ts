@@ -34,7 +34,7 @@ function refusalFor(error: unknown) {
 async function readDetail(tx: pg.PoolClient, id: string): Promise<MeetupDetail> {
   const { rows } = await tx.query(
     `select m.id, m.group_id, m.created_by, m.title, m.status,
-       to_jsonb(m.starts_at) as starts_at,
+       to_jsonb(m.starts_at) as starts_at, public.host_name(m) as host_name,
        (select jsonb_build_object('center_lat', a.center_lat, 'center_lng', a.center_lng, 'radius_m', a.radius_m)
           from public.meetup_areas a where a.meetup_id = m.id) as area,
        (select jsonb_build_object('place_name', p.place_name, 'lat', p.lat, 'lng', p.lng)

@@ -45,6 +45,9 @@ export const attendee = z.strictObject({ id: z.uuid(), displayName: z.string() }
 
 /** Returned by the detail read and by all five writes. */
 export const meetupDetail = meetupSummary.extend({
+  /** The creator, who may not have RSVP'd. Null once they have left the group. */
+  host: attendee.nullable(),
+  /** Only people who RSVP'd. Includes the host only if they did. */
   attendees: z.array(attendee),
   location: meetupLocation,
 });

@@ -10,7 +10,7 @@ test.after(closePools);
 const point = { placeName: POINT.place, lat: POINT.lat, lng: POINT.lng };
 const meetup = (startsAt: string): MeetupDetail => ({
   id: MAPLE, groupId: MAPLE, createdBy: USER.avery, title: 'Test walk', startsAt, status: 'scheduled',
-  attendees: [], location: { kind: 'exact', ...point },
+  host: { id: USER.avery, displayName: 'Avery Collins' }, attendees: [], location: { kind: 'exact', ...point },
 });
 const soon = meetup('2027-01-04T18:01:09.677Z');
 const draft = { title: soon.title, startsAt: new Date(soon.startsAt), meetingPoint: point };

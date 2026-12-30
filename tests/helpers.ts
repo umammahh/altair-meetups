@@ -113,10 +113,23 @@ export const withdrawAs = (name: Name, meetupId: string) =>
   serverAs(name, async (db) => (await db.query(
     'delete from public.rsvps where meetup_id = $1 and user_id = $2', [meetupId, USER[name]])).rowCount);
 
+/** Someone is out of a group while `work` runs, then back in. */
+export async function whileOutOf(group: string, name: Name, work: () => Promise<void>) {
+  const { rowCount } = await owner.query(
+    'delete from public.group_memberships where group_id = $1 and user_id = $2', [group, USER[name]]);
+  try {
+    await work();
+  } finally {
+    if (rowCount) {
+      await owner.query('insert into public.group_memberships (group_id, user_id) values ($1, $2)', [group, USER[name]]);
+    }
+  }
+}
+
 /** The app's own query: one request, and RLS decides what comes back. */
 export const DETAIL = MEETUP_DETAIL_SELECT;
 export type Detail = {
-  id: string; title: string; status: string;
+  id: string; title: string; status: string; host_name: string | null;
   area: { center_lat: number; center_lng: number; radius_m: number } | null;
   point: { place_name: string; lat: number; lng: number } | null;
   rsvps: { user: { id: string; display_name: string } }[];
