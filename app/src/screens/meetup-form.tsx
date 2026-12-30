@@ -1,9 +1,9 @@
 import type { Group, MeetupDetail } from '@altair/contract';
-import { useRef, useState } from 'react';
-import { Keyboard, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, BackHandler, Keyboard, ScrollView, Text, View } from 'react-native';
 import MapView, { type LatLng, Marker } from 'react-native-maps';
 import { type Api, ApiError, messageOf } from '../api.ts';
-import { changesTo } from '../meetup-changes.ts';
+import { changesTo, filledIn } from '../meetup-changes.ts';
 import { regionFor } from '../map-region.ts';
 import { searchedFor, shouldCheckName, startName, tappedMap, typeName } from '../place-name.ts';
 import { PlaceSearch, SearchCredit } from '../place-search-box.tsx';
@@ -30,7 +30,8 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
 }) {
   const spot = meetup?.location.kind === 'exact' ? meetup.location : null;
   const [title, setTitle] = useState(meetup?.title ?? '');
-  const [startsAt, setStartsAt] = useState(() => (meetup ? new Date(meetup.startsAt) : tomorrow()));
+  const [firstStart] = useState(() => (meetup ? new Date(meetup.startsAt) : tomorrow()));
+  const [startsAt, setStartsAt] = useState(firstStart);
   const [place, setPlace] = useState(() => startName(spot?.placeName ?? null));
   const [lat, setLat] = useState(spot ? String(spot.lat) : '');
   const [lng, setLng] = useState(spot ? String(spot.lng) : '');
@@ -65,9 +66,27 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
     setPlace(tappedMap);
   };
 
+  const draft = { title, startsAt, meetingPoint: { placeName: place.name, lat: toNumber(lat), lng: toNumber(lng) } };
+  const changes = meetup && changesTo(meetup, draft);
+  const unsaved = meetup ? !!changes : filledIn(draft, firstStart);
+
+  const leave = () => {
+    if (busy) return; // the reply will decide where to go
+    if (!unsaved) return onCancel();
+    Keyboard.dismiss();
+    Alert.alert(meetup ? 'Discard your changes?' : 'Discard this meetup?',
+      meetup ? 'You have unsaved changes.' : 'You have unsaved changes. The meetup hasn\'t been created yet.', [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: onCancel },
+      ]);
+  };
+  // Android's back button. An open map or picker closes itself first.
+  useEffect(() => {
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => { leave(); return true; });
+    return () => listener.remove();
+  });
+
   const submit = async () => {
-    const draft = { title, startsAt, meetingPoint: { placeName: place.name, lat: toNumber(lat), lng: toNumber(lng) } };
-    const changes = meetup && changesTo(meetup, draft);
     if (meetup && !changes) return onDone(meetup.id); // nothing to save
     setBusy(true);
     setError(null);
@@ -86,7 +105,7 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
   return (
     <View style={styles.screen}>
       <Header title={meetup ? 'Edit meetup' : 'New meetup'}
-        left={<IconButton icon="chevron-back" label="Back" onPress={() => { if (!busy) onCancel(); }} />} />
+        left={<IconButton icon="chevron-back" label="Back" onPress={leave} />} />
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: space.s }]} keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets>
         <Card>
@@ -160,6 +179,7 @@ export function MeetupForm({ api, group, meetup, onDone, onCancel }: {
           onClose={() => setMapOpen(false)}
           onDone={(picked, foundName, tapped) => {
             setMapOpen(false);
+            if (!tapped && foundName === null) return; // the pin wasn't moved
             setPoint(picked);
             if (foundName !== null) fillName(foundName);
             if (tapped) setPlace(tappedMap);
