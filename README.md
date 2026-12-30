@@ -40,7 +40,7 @@ Assumptions, outside services and known limits are in [NOTE.md](NOTE.md).
 
 ### Test accounts
 
-The password is `altair-fixture-pass` for all of them.
+The password is `Altair12345$` for all of them.
 
 | Sign in as | Who they are |
 | --- | --- |

@@ -88,7 +88,7 @@ function phone(keys = keychain()) {
       return held.shift()!;
     },
     async signIn(name: Name): Promise<Session> {
-      assert.equal(await manager.signIn(`${name}@example.test`, 'altair-fixture-pass'), null);
+      assert.equal(await manager.signIn(`${name}@example.test`, 'Altair12345$'), null);
       const session = current()!;
       assert.equal(session.userId, USER[name]);
       return session;
@@ -261,7 +261,7 @@ test('switching user: a write finishing late neither shows nor runs as the new u
 test('switching user: a slow sign-in cannot replace a newer one', async () => {
   const p = phone();
   p.holdNext((_, url) => url.includes('/auth/v1/token'));
-  const slow = p.manager.signIn('riley@example.test', 'altair-fixture-pass');
+  const slow = p.manager.signIn('riley@example.test', 'Altair12345$');
   const reply = await p.heldReply();
   const sams = await p.signIn('sam');
   reply.release();

@@ -24,7 +24,7 @@ async function appAs(name: Name) {
       return response;
     },
   }, { read: async () => null, write: async () => {}, remove: async () => {} });
-  assert.equal(await manager.signIn(`${name}@example.test`, 'altair-fixture-pass'), null);
+  assert.equal(await manager.signIn(`${name}@example.test`, 'Altair12345$'), null);
   const state = manager.state();
   assert.equal(state.status, 'signedIn');
   const { session } = state as Extract<typeof state, { status: 'signedIn' }>;

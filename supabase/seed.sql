@@ -18,7 +18,7 @@
 --        and load it. The VALUES are what matter, not the column names.
 --        [Done: PART 2 below is adapted to this project's tables and loaded.]
 --
--- Every seed account signs in with password:  altair-fixture-pass
+-- Every seed account signs in with password:  Altair12345$
 --
 -- Personas (use them in your tests):
 --   Avery Lin      Maple Street Walkers only       creator of "Saturday morning loop"
@@ -45,35 +45,35 @@ insert into auth.users (
   confirmation_token, email_change, email_change_token_new, recovery_token
 ) values
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated',
-   'avery@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'avery@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Avery Lin"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated',
-   'jordan@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'jordan@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Jordan Price"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated',
-   'sam@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'sam@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Sam Okafor"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated',
-   'riley@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'riley@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Riley Chen"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated',
-   'morgan@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'morgan@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Morgan Ellis"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated',
-   'casey@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'casey@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Casey Moreno"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000007', 'authenticated', 'authenticated',
-   'taylor@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'taylor@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Taylor Brooks"}',
    now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a1000000-0000-4000-8000-000000000008', 'authenticated', 'authenticated',
-   'quinn@example.test', extensions.crypt('altair-fixture-pass', extensions.gen_salt('bf')),
+   'quinn@example.test', extensions.crypt('Altair12345$', extensions.gen_salt('bf')),
    now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Quinn Adler"}',
    now(), now(), '', '', '', '');
 

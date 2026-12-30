@@ -35,7 +35,7 @@ export function as(name: Name): Promise<SupabaseClient> {
       const client = newClient();
       const { error } = await client.auth.signInWithPassword({
         email: `${name}@example.test`,
-        password: 'altair-fixture-pass',
+        password: 'Altair12345$',
       });
       if (error) throw error;
       return client;
