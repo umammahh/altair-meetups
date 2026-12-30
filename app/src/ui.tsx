@@ -35,13 +35,16 @@ export function Button({ title, onPress, disabled, busy, icon, kind = 'primary' 
   );
 }
 
-export function IconButton({ icon, label, onPress, floating, bare, primary }: {
-  icon: IconName; label: string; onPress: () => void; floating?: boolean; bare?: boolean; primary?: boolean;
+export function IconButton({ icon, label, onPress, disabled, floating, bare, primary, danger }: {
+  icon: IconName; label: string; onPress: () => void; disabled?: boolean;
+  floating?: boolean; bare?: boolean; primary?: boolean; danger?: boolean;
 }) {
+  const tint = primary ? color.onAccent : danger ? color.danger : bare ? color.muted : color.text;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={space.xs}
-      style={({ pressed }) => [styles.iconButton, floating && styles.floating, bare && styles.bare, primary && styles.primary, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={bare ? 20 : 24} tint={primary ? color.onAccent : bare ? color.muted : color.text} />
+      disabled={!!disabled} accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.iconButton, floating && styles.floating, bare && styles.bare, primary && styles.primary, (pressed || disabled) && { opacity: 0.6 }]}>
+      <Icon name={icon} size={bare ? 20 : 24} tint={tint} />
     </Pressable>
   );
 }

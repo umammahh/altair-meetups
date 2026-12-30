@@ -6,6 +6,7 @@ import { formatStart } from '../format.ts';
 import { StatusPill } from '../meetup-card.tsx';
 import { FullScreenMap, LocationText, MapPreview } from '../meetup-map.tsx';
 import { MeetupStore } from '../meetup-store.ts';
+import { viewOf } from '../meetup-view.ts';
 import type { Session } from '../session.ts';
 import { color, font, space } from '../theme.ts';
 import {
@@ -50,12 +51,7 @@ function Content({ store, userId, onBack, onEdit }: {
 
   const { meetup, busy, notice } = state;
   const { location, attendees } = meetup;
-  const cancelled = meetup.status === 'cancelled';
-  const started = Date.parse(meetup.startsAt) <= Date.now();
-  const closed = cancelled || started;
-  const going = attendees.some((a) => a.id === userId);
-  // Only decides which buttons to show; the server decides who may do what.
-  const isCreator = meetup.createdBy === userId;
+  const { closed, going, isCreator, canEdit, canCancel } = viewOf(meetup, userId);
 
   const confirmWithdraw = () =>
     Alert.alert('Withdraw your RSVP?', [
@@ -75,9 +71,12 @@ function Content({ store, userId, onBack, onEdit }: {
   return (
     <>
       <Header title={meetup.title} left={back}
-        right={isCreator && !closed && (
-          <IconButton icon="create-outline" label="Edit meetup" onPress={() => { if (!busy) onEdit(meetup); }} />
-        )} />
+        right={
+          <>
+            {canEdit && <IconButton icon="create-outline" label="Edit meetup" onPress={() => onEdit(meetup)} disabled={busy} />}
+            {canCancel && <IconButton danger icon="ban-outline" label="Cancel meetup" onPress={confirmCancel} disabled={busy} />}
+          </>
+        } />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: space.s }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={store.load} tintColor={color.accent} />}>
         <StatusPill meetup={meetup} />
@@ -109,10 +108,6 @@ function Content({ store, userId, onBack, onEdit }: {
             </View>
           ))}
         </Card>
-
-        {isCreator && !cancelled && (
-          <Button kind="danger" icon="close-circle-outline" title="Cancel meetup" onPress={confirmCancel} disabled={busy} />
-        )}
       </ScrollView>
 
       {(going || !closed) && (
